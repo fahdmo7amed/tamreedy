@@ -78,6 +78,10 @@ flutter {
 }
 EOF
 
+# Flutter 3.24.5 ships Dart 3.5.4, and intl 0.20.x needs Dart 3.9. Flutter's
+# localizations package pins intl 0.19.0 for this Flutter version.
+sed -i -E 's#^(  intl:).*#\1 ^0.19.0#' pubspec.yaml
+
 # Stale plugin registries from the newer Flutter version
 rm -f .flutter-plugins .flutter-plugins-dependencies
 
