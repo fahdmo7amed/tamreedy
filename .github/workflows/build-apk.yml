@@ -3,6 +3,8 @@ on:
   push:
     branches: [ main ]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,14 +18,30 @@ jobs:
         with:
           flutter-version: '3.50.3'
           channel: stable
+      - name: Decode release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/tamreedy-release.jks"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/tamreedy-release.jks" >> "$GITHUB_ENV"
+      - name: Apply release signing
+        run: bash ci/apply-release-signing.sh
       - run: flutter pub get
       # Build the 32+64-bit ARM APK first and copy it aside, so a later
       # all-ABI build cannot leak its x86_64 libraries into this one.
       - name: Build ARM 32+64-bit release APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: flutter build apk --release --target-platform android-arm,android-arm64
       - name: Stage ARM APK
         run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/app-arm-arm64-release.apk
       - name: Build universal release APK (all ABIs)
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: flutter build apk --release
       - name: Upload ARM 32+64-bit APK
         uses: actions/upload-artifact@v4
@@ -35,3 +53,7 @@ jobs:
         with:
           name: tamreedy-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+      - name: Publish ARM APK to release v1.1.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload v1.1.0 build/app/outputs/flutter-apk/app-arm-arm64-release.apk --clobber
