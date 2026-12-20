@@ -1,0 +1,137 @@
+import 'package:flutter/material.dart';
+
+import '../../data/models.dart';
+import '../../data/remote_requests.dart';
+import '../../state/app_state.dart';
+import '../../theme/app_colors.dart';
+import '../../widgets/common.dart';
+import '../admin/admin_shell.dart';
+import '../nurse/nurse_shell.dart';
+import 'pending_approval_screen.dart';
+import 'staff_auth_screen.dart';
+
+/// بواب الطاقم: بيقرر يعرض تسجيل الدخول، ولا شاشة انتظار الموافقة،
+/// ولا شاشة المشرف، ولا شاشة الممرض.
+class StaffGateScreen extends StatefulWidget {
+  const StaffGateScreen({super.key});
+
+  @override
+  State<StaffGateScreen> createState() => _StaffGateScreenState();
+}
+
+class _StaffGateScreenState extends State<StaffGateScreen> {
+  bool _loading = true;
+  String? _error;
+  StaffProfile? _profile;
+  bool _bridging = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    final AppState state = AppScope.read(context);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final StaffProfile? profile = await state.remote.currentProfile();
+      if (!mounted) {
+        return;
+      }
+      if (profile != null && profile.isApproved && !profile.isAdmin && state.user == null) {
+        // الممرض المعتمد بيكمل على شاشات التطبيق المحلية بنفس بياناته.
+        setState(() => _bridging = true);
+        await state.signIn(
+          phone: profile.phone.isEmpty ? '01000000000' : profile.phone,
+          role: UserRole.nurse,
+          name: profile.fullName.isEmpty ? 'ممرض' : profile.fullName,
+        );
+        if (!mounted) {
+          return;
+        }
+        setState(() => _bridging = false);
+      }
+      setState(() {
+        _profile = profile;
+        _loading = false;
+      });
+    } on BackendUnavailable catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _error = error.message;
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _signOut() async {
+    await AppScope.read(context).remote.signOut();
+    if (mounted) {
+      setState(() {
+        _profile = null;
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppState state = AppScope.of(context);
+    final RemoteRequests remote = state.remote;
+
+    if (!remote.isSignedIn) {
+      return StaffAuthScreen(onSignedIn: _load);
+    }
+    if (_loading || _bridging) {
+      return const Scaffold(
+        backgroundColor: AppColors.cream,
+        body: Center(child: CircularProgressIndicator(color: AppColors.gold)),
+      );
+    }
+    if (_error != null) {
+      return Scaffold(
+        backgroundColor: AppColors.cream,
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(22),
+            children: <Widget>[
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text('مش قادرين نحمّل حسابك', style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: 6),
+                    Text(_error!, style: Theme.of(context).textTheme.bodySmall),
+                    const SizedBox(height: 12),
+                    SecondaryButton(label: 'حاول تاني', onPressed: _load),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final StaffProfile? profile = _profile;
+    if (profile == null) {
+      return PendingApprovalScreen(profile: null, onSignOut: _signOut);
+    }
+    if (profile.isAdmin) {
+      return const AdminShell();
+    }
+    if (profile.isApproved) {
+      return const NurseShell();
+    }
+    return PendingApprovalScreen(profile: profile, onSignOut: _signOut);
+  }
+}

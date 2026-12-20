@@ -16,6 +16,9 @@ class SharedRequest {
     required this.status,
     required this.nurseName,
     required this.createdAt,
+    required this.governorate,
+    required this.nurseId,
+    required this.acceptedAt,
   });
 
   final String id;
@@ -27,6 +30,9 @@ class SharedRequest {
   final String status;
   final String? nurseName;
   final DateTime createdAt;
+  final String governorate;
+  final String? nurseId;
+  final DateTime? acceptedAt;
 
   bool get isPending => status == 'pending';
 
@@ -42,8 +48,51 @@ class SharedRequest {
       nurseName: row['nurse_name']?.toString(),
       createdAt:
           DateTime.tryParse((row['created_at'] ?? '').toString())?.toLocal() ?? DateTime.now(),
+      governorate: (row['governorate'] ?? '').toString(),
+      nurseId: row['nurse_id']?.toString(),
+      acceptedAt: DateTime.tryParse((row['accepted_at'] ?? '').toString())?.toLocal(),
     );
   }
+}
+
+/// حساب من حسابات الطاقم (مشرف أو ممرض).
+class StaffProfile {
+  const StaffProfile({
+    required this.userId,
+    required this.email,
+    required this.role,
+    required this.status,
+    required this.fullName,
+    required this.phone,
+    required this.governorate,
+    required this.createdAt,
+  });
+
+  final String userId;
+  final String email;
+  final String role;
+  final String status;
+  final String fullName;
+  final String phone;
+  final String governorate;
+  final DateTime createdAt;
+
+  bool get isAdmin => role == 'admin';
+  bool get isApproved => status == 'approved';
+  bool get isPending => status == 'pending';
+  bool get isRejected => status == 'rejected';
+
+  factory StaffProfile.fromRow(Map<String, dynamic> row) => StaffProfile(
+        userId: (row['user_id'] ?? '').toString(),
+        email: (row['email'] ?? '').toString(),
+        role: (row['role'] ?? 'nurse').toString(),
+        status: (row['status'] ?? 'pending').toString(),
+        fullName: (row['full_name'] ?? '').toString(),
+        phone: (row['phone'] ?? '').toString(),
+        governorate: (row['governorate'] ?? '').toString(),
+        createdAt:
+            DateTime.tryParse((row['created_at'] ?? '').toString())?.toLocal() ?? DateTime.now(),
+      );
 }
 
 /// المشكلة اللي بتظهر بالعربي لما السيرفر ميكنش متاح.
@@ -107,8 +156,136 @@ class RemoteRequests {
     }
     try {
       await _db.auth.signInWithPassword(email: email.trim(), password: password);
-    } on AuthException {
-      throw const BackendUnavailable('الإيميل أو كلمة السر مش صح. جرب تاني.');
+    } on AuthException catch (error) {
+      throw BackendUnavailable(_authMessage(error.message));
+    } catch (_) {
+      throw const BackendUnavailable(_offlineMessage);
+    }
+  }
+
+  /// تسجيل ممرض جديد: بيفتح حساب ويحط بروفايل بحالة pending.
+  Future<void> signUp({
+    required String email,
+    required String password,
+    required String fullName,
+    required String phone,
+    required String governorate,
+  }) async {
+    if (!_ready) {
+      throw const BackendUnavailable(_notConfiguredMessage);
+    }
+    try {
+      final AuthResponse response =
+          await _db.auth.signUp(email: email.trim(), password: password);
+      final User? user = response.user;
+      if (user == null) {
+        throw const BackendUnavailable('مش قادرين نعمل الحساب دلوقتي. جرب تاني.');
+      }
+      await _db.from('profiles').insert(<String, dynamic>{
+        'user_id': user.id,
+        'email': email.trim(),
+        'role': 'nurse',
+        'status': 'pending',
+        'full_name': fullName.trim(),
+        'phone': phone.trim(),
+        'governorate': governorate,
+      });
+    } on AuthException catch (error) {
+      throw BackendUnavailable(_authMessage(error.message));
+    } on BackendUnavailable {
+      rethrow;
+    } catch (_) {
+      throw const BackendUnavailable(_offlineMessage);
+    }
+  }
+
+  String _authMessage(String raw) {
+    final String m = raw.toLowerCase();
+    if (m.contains('invalid login') || m.contains('invalid credentials')) {
+      return 'الإيميل أو كلمة السر مش صح. جرب تاني.';
+    }
+    if (m.contains('already registered') || m.contains('already exists')) {
+      return 'الإيميل ده متسجل قبل كده. سجل دخول بدل ما تعمل حساب جديد.';
+    }
+    if (m.contains('password')) {
+      return 'كلمة السر قصيرة أو ضعيفة. خليها ٦ حروف على الأقل.';
+    }
+    if (m.contains('email')) {
+      return 'الإيميل مش مظبوط. اتأكد منه وجرب تاني.';
+    }
+    return 'مش قادرين نكمل العملية. جرب تاني.';
+  }
+
+  /// بروفايل المستخدم الحالي (دور + حالة + محافظة).
+  Future<StaffProfile?> currentProfile() async {
+    final Session? active = session;
+    if (!_ready || active == null) {
+      return null;
+    }
+    try {
+      final Map<String, dynamic>? row = await _db
+          .from('profiles')
+          .select()
+          .eq('user_id', active.user.id)
+          .maybeSingle();
+      return row == null ? null : StaffProfile.fromRow(row);
+    } catch (_) {
+      throw const BackendUnavailable(_offlineMessage);
+    }
+  }
+
+  /// قايمة الممرضين للمشرف.
+  Future<List<StaffProfile>> nurses({String? status}) async {
+    if (!_ready) {
+      throw const BackendUnavailable(_notConfiguredMessage);
+    }
+    try {
+      dynamic query = _db.from('profiles').select().eq('role', 'nurse');
+      if (status != null) {
+        query = query.eq('status', status);
+      }
+      final List<dynamic> rows =
+          await query.order('created_at', ascending: false) as List<dynamic>;
+      return rows
+          .whereType<Map<String, dynamic>>()
+          .map(StaffProfile.fromRow)
+          .toList(growable: false);
+    } catch (_) {
+      throw const BackendUnavailable(_offlineMessage);
+    }
+  }
+
+  /// المشرف بس: قبول أو رفض ممرض.
+  Future<void> setNurseStatus(String userId, String status) async {
+    if (!_ready) {
+      throw const BackendUnavailable(_notConfiguredMessage);
+    }
+    try {
+      await _db.from('profiles').update(<String, dynamic>{'status': status}).eq('user_id', userId);
+    } catch (_) {
+      throw const BackendUnavailable(_offlineMessage);
+    }
+  }
+
+  /// حجز الطلب: أول ممرض بس هو اللي بينجح.
+  Future<bool> claim(SharedRequest request, {required String nurseName}) async {
+    final Session? active = session;
+    if (!_ready || active == null) {
+      throw const BackendUnavailable('سجّل دخول الأول.');
+    }
+    try {
+      final List<dynamic> rows = await _db
+          .from('requests')
+          .update(<String, dynamic>{
+            'status': 'accepted',
+            'nurse_id': active.user.id,
+            'nurse_name': nurseName,
+            'accepted_at': DateTime.now().toUtc().toIso8601String(),
+          })
+          .eq('id', request.id)
+          .eq('status', 'pending')
+          .select() as List<dynamic>;
+      return rows.isNotEmpty;
     } catch (_) {
       throw const BackendUnavailable(_offlineMessage);
     }
@@ -150,6 +327,7 @@ class RemoteRequests {
     required String address,
     required String service,
     required String notes,
+    required String governorate,
   }) async {
     if (!_ready) {
       throw const BackendUnavailable(_notConfiguredMessage);
@@ -162,6 +340,7 @@ class RemoteRequests {
         'service_type': service,
         'notes': notes,
         'status': 'pending',
+        'governorate': governorate,
       });
     } catch (_) {
       throw const BackendUnavailable(_offlineMessage);
@@ -188,19 +367,5 @@ class RemoteRequests {
             rows.map(SharedRequest.fromRow).toList(growable: false));
   }
 
-  /// قبول طلب: بيتحول لحالة accepted وباسم الممرض.
-  Future<void> acceptRequest(String id, String nurseName) async {
-    if (!_ready) {
-      throw const BackendUnavailable(_notConfiguredMessage);
-    }
-    try {
-      await _db.from('requests').update(<String, dynamic>{
-        'status': 'accepted',
-        'nurse_name': nurseName,
-        'accepted_at': DateTime.now().toUtc().toIso8601String(),
-      }).eq('id', id);
-    } catch (_) {
-      throw const BackendUnavailable(_offlineMessage);
-    }
-  }
+
 }

@@ -199,6 +199,7 @@ class AppState extends ChangeNotifier {
         address: request.address,
         service: request.serviceName,
         notes: request.notes,
+        governorate: request.governorate,
       );
       syncError = null;
     } on BackendUnavailable catch (error) {
@@ -209,12 +210,13 @@ class AppState extends ChangeNotifier {
     return saved;
   }
 
-  /// قبول طلب من شاشة «الطلبات» المشتركة.
-  Future<void> acceptShared(SharedRequest request) async {
-    final String nurseName = nurseProfile?.name ?? user?.name ?? 'ممرض';
+  /// حجز طلب من شاشة «الطلبات»: بيرجع false لو ممرض تاني سبقه.
+  Future<bool> claimShared(SharedRequest request, {String? nurseName}) async {
+    final String name = nurseName ?? nurseProfile?.name ?? user?.name ?? 'ممرض';
     try {
-      await remote.acceptRequest(request.id, nurseName);
+      final bool won = await remote.claim(request, nurseName: name);
       syncError = null;
+      return won;
     } on BackendUnavailable catch (error) {
       syncError = error.message;
       rethrow;

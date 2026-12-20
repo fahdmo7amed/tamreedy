@@ -1,0 +1,88 @@
+import 'package:flutter/material.dart';
+
+import '../../state/app_state.dart';
+import '../../theme/app_colors.dart';
+import '../nurse/requests_board_screen.dart';
+import 'nurses_screen.dart';
+
+/// شاشة المشرف: الطلبات في كل المحافظات + إدارة الممرضين.
+class AdminShell extends StatefulWidget {
+  const AdminShell({super.key});
+
+  @override
+  State<AdminShell> createState() => _AdminShellState();
+}
+
+class _AdminShellState extends State<AdminShell> {
+  int _index = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppState state = AppScope.of(context);
+    return Scaffold(
+      backgroundColor: AppColors.cream,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text('المشرف', style: Theme.of(context).textTheme.headlineMedium),
+                        Text(
+                          'كل الطلبات في كل المحافظات، وإدارة الممرضين',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'خروج',
+                    icon: const Icon(Icons.logout_rounded, color: AppColors.muted),
+                    onPressed: () async {
+                      await state.remote.signOut();
+                      if (context.mounted) {
+                        Navigator.of(context).popUntil((Route<dynamic> route) => route.isFirst);
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: IndexedStack(
+                index: _index,
+                children: const <Widget>[
+                  RequestsBoardScreen(adminMode: true, embedded: true),
+                  NursesScreen(),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _index,
+        onDestinationSelected: (int index) => setState(() => _index = index),
+        height: 66,
+        destinations: const <NavigationDestination>[
+          NavigationDestination(
+            icon: Icon(Icons.inbox_outlined),
+            selectedIcon: Icon(Icons.inbox_rounded, color: AppColors.navy),
+            label: 'الطلبات',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.groups_outlined),
+            selectedIcon: Icon(Icons.groups_rounded, color: AppColors.navy),
+            label: 'الممرضين',
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -4,6 +4,7 @@ import '../../data/models.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/common.dart';
 import 'auth/phone_screen.dart';
+import 'staff/staff_gate_screen.dart';
 
 /// اختيار الدور: عميل / ممرض / الإدارة.
 class RoleChoiceScreen extends StatelessWidget {
@@ -44,11 +45,11 @@ class RoleChoiceScreen extends StatelessWidget {
                 subtitle: 'ممرض مرخّص وعايز تستقبل زيارات',
                 icon: Icons.medical_services_outlined,
                 filled: false,
-                onTap: () => _openAuth(context, UserRole.nurse),
+                onTap: () => _openStaff(context),
               ),
               const Spacer(),
               TextButton(
-                onPressed: () => _openAuth(context, UserRole.admin),
+                onPressed: () => _openStaff(context),
                 child: const Text(
                   'دخول الإدارة',
                   style: TextStyle(
@@ -70,6 +71,12 @@ class RoleChoiceScreen extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  void _openStaff(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (BuildContext context) => const StaffGateScreen()),
     );
   }
 

@@ -1,0 +1,248 @@
+import 'package:flutter/material.dart';
+
+import '../../data/remote_requests.dart';
+import '../../state/app_state.dart';
+import '../../theme/app_colors.dart';
+import '../../utils/format.dart';
+import '../../widgets/common.dart';
+
+/// «الممرضين» عند المشرف: اللي مستنيين موافقة + المعتمدين.
+class NursesScreen extends StatefulWidget {
+  const NursesScreen({super.key});
+
+  @override
+  State<NursesScreen> createState() => _NursesScreenState();
+}
+
+class _NursesScreenState extends State<NursesScreen> {
+  bool _loading = true;
+  String? _error;
+  List<StaffProfile> _nurses = <StaffProfile>[];
+  String? _busyId;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final List<StaffProfile> list = await AppScope.read(context).remote.nurses();
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _nurses = list;
+        _loading = false;
+      });
+    } on BackendUnavailable catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _error = error.message;
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _setStatus(StaffProfile nurse, String status) async {
+    setState(() => _busyId = nurse.userId);
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    try {
+      await AppScope.read(context).remote.setNurseStatus(nurse.userId, status);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(status == 'approved' ? 'تم قبول ${nurse.fullName}' : 'تم رفض ${nurse.fullName}'),
+        ),
+      );
+      await _load();
+    } on BackendUnavailable catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
+    } finally {
+      if (mounted) {
+        setState(() => _busyId = null);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator(color: AppColors.gold));
+    }
+    if (_error != null) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: <Widget>[
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text('مش قادرين نجيب الممرضين', style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 6),
+                Text(_error!, style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 12),
+                SecondaryButton(label: 'حاول تاني', onPressed: _load),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    final List<StaffProfile> pending =
+        _nurses.where((StaffProfile n) => n.isPending).toList(growable: false);
+    final List<StaffProfile> approved =
+        _nurses.where((StaffProfile n) => n.isApproved).toList(growable: false);
+    final List<StaffProfile> rejected =
+        _nurses.where((StaffProfile n) => n.isRejected).toList(growable: false);
+
+    return RefreshIndicator(
+      color: AppColors.gold,
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+        children: <Widget>[
+          SectionTitle(title: 'مستنيين موافقة (${pending.length})'),
+          if (pending.isEmpty)
+            const EmptyState(
+              icon: Icons.hourglass_empty_rounded,
+              title: 'مفيش طلبات انضمام',
+              message: 'أول ما ممرض يعمل حساب، هيظهر هنا للموافقة.',
+            )
+          else
+            ...pending.map((StaffProfile nurse) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _NurseCard(
+                    nurse: nurse,
+                    busy: _busyId == nurse.userId,
+                    onApprove: () => _setStatus(nurse, 'approved'),
+                    onReject: () => _setStatus(nurse, 'rejected'),
+                  ),
+                )),
+          const SizedBox(height: 8),
+          SectionTitle(title: 'المعتمدين (${approved.length})'),
+          if (approved.isEmpty)
+            const EmptyState(
+              icon: Icons.groups_outlined,
+              title: 'مفيش ممرضين معتمدين',
+              message: 'الممرض بيظهر هنا بعد ما توافق على حسابه.',
+            )
+          else
+            ...approved.map((StaffProfile nurse) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _NurseCard(nurse: nurse, busy: false),
+                )),
+          if (rejected.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 8),
+            SectionTitle(title: 'مرفوضين (${rejected.length})'),
+            ...rejected.map((StaffProfile nurse) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _NurseCard(
+                    nurse: nurse,
+                    busy: _busyId == nurse.userId,
+                    onApprove: () => _setStatus(nurse, 'approved'),
+                  ),
+                )),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _NurseCard extends StatelessWidget {
+  const _NurseCard({
+    required this.nurse,
+    required this.busy,
+    this.onApprove,
+    this.onReject,
+  });
+
+  final StaffProfile nurse;
+  final bool busy;
+  final VoidCallback? onApprove;
+  final VoidCallback? onReject;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  nurse.fullName.isEmpty ? nurse.email : nurse.fullName,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: nurse.isApproved
+                      ? AppColors.greenSoft
+                      : nurse.isRejected
+                          ? AppColors.redSoft
+                          : AppColors.amberSoft,
+                  borderRadius: BorderRadius.circular(30),
+                ),
+                child: Text(
+                  nurse.isApproved ? 'معتمد' : (nurse.isRejected ? 'مرفوض' : 'مستني'),
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: nurse.isApproved
+                        ? AppColors.green
+                        : (nurse.isRejected ? AppColors.red : AppColors.amber),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          InfoRow(label: 'المحافظة', value: nurse.governorate.isEmpty ? '—' : nurse.governorate),
+          InfoRow(label: 'التليفون', value: nurse.phone.isEmpty ? '—' : nurse.phone),
+          InfoRow(label: 'الإيميل', value: nurse.email),
+          InfoRow(label: 'اتسجل', value: dayLabelLong(nurse.createdAt)),
+          if (onApprove != null || onReject != null) ...<Widget>[
+            const SizedBox(height: 10),
+            Row(
+              children: <Widget>[
+                if (onApprove != null)
+                  Expanded(
+                    child: PrimaryButton(
+                      label: 'قبول',
+                      loading: busy,
+                      onPressed: busy ? null : onApprove,
+                    ),
+                  ),
+                if (onApprove != null && onReject != null) const SizedBox(width: 10),
+                if (onReject != null)
+                  Expanded(
+                    child: SecondaryButton(
+                      label: 'رفض',
+                      danger: true,
+                      onPressed: busy ? null : onReject,
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
