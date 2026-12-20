@@ -88,6 +88,25 @@ EOF
 # localizations package pins intl 0.19.0 for this Flutter version.
 sed -i -E 's#^(  intl:).*#\1 ^0.19.0#' pubspec.yaml
 
+# Some plugins (app_links, pulled in by supabase_flutter) never set their own
+# compileSdk and expect an old global default that AGP 8.1 does not provide,
+# so pin it for every Android subproject.
+if ! grep -q "compileSdkVersion(34)" android/build.gradle.kts; then
+cat >> android/build.gradle.kts <<'EOF'
+
+subprojects {
+    afterEvaluate {
+        val androidExtension = extensions.findByName("android")
+        if (androidExtension is com.android.build.gradle.BaseExtension &&
+            androidExtension.compileSdkVersion == null
+        ) {
+            androidExtension.compileSdkVersion(34)
+        }
+    }
+}
+EOF
+fi
+
 # Stale plugin registries from the newer Flutter version
 rm -f .flutter-plugins .flutter-plugins-dependencies
 
