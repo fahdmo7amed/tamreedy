@@ -83,6 +83,7 @@ class _AdminAccountsScreenState extends State<AdminAccountsScreen> {
     final TextEditingController share =
         TextEditingController(text: (service?['nurse_share_value'] ?? 0).toString());
     String type = (service?['nurse_share_type'] ?? 'percent').toString();
+    String kind = (service?['kind'] ?? 'nursing').toString();
     bool active = (service?['active'] as bool?) ?? true;
     final RemoteRequests remote = AppScope.read(context).remote;
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
@@ -95,6 +96,16 @@ class _AdminAccountsScreenState extends State<AdminAccountsScreen> {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               TextField(controller: name, decoration: const InputDecoration(labelText: 'اسم الخدمة')),
+              DropdownButtonFormField<String>(
+                value: kind,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'النوع'),
+                items: const <DropdownMenuItem<String>>[
+                  DropdownMenuItem<String>(value: 'nursing', child: Text('تمريض منزلي')),
+                  DropdownMenuItem<String>(value: 'lab', child: Text('تحليل معملي')),
+                ],
+                onChanged: (String? value) => kind = value ?? kind,
+              ),
               TextField(
                 controller: price,
                 keyboardType: TextInputType.number,
@@ -146,11 +157,53 @@ class _AdminAccountsScreenState extends State<AdminAccountsScreen> {
         shareType: type,
         shareValue: double.tryParse(share.text.trim()) ?? 0,
         active: active,
+        kind: kind,
       );
       await _load();
     } on BackendUnavailable catch (error) {
       messenger.showSnackBar(SnackBar(content: Text(error.message)));
     }
+  }
+
+  /// صفوف خدمات قسم واحد (تمريض أو تحاليل) بترويسة.
+  List<Widget> _serviceRows(String kind, String title) {
+    final List<Map<String, dynamic>> rows = _services
+        .where((Map<String, dynamic> s) => (s['kind'] ?? 'nursing').toString() == kind)
+        .toList(growable: false);
+    if (rows.isEmpty) {
+      return const <Widget>[];
+    }
+    return <Widget>[
+      const SizedBox(height: 10),
+      Text(title, style: Theme.of(context).textTheme.titleSmall),
+      const SizedBox(height: 6),
+      ...rows.map((Map<String, dynamic> s) => Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: AppCard(
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text((s['name'] ?? '').toString(),
+                            style: Theme.of(context).textTheme.titleSmall),
+                        Text(
+                          '${(s['price'] ?? 0)} جنيه · ${s['nurse_share_type'] == 'fixed' ? '${s['nurse_share_value']} جنيه للممرض' : '${s['nurse_share_value']}% للممرض'}${(s['active'] as bool? ?? true) ? '' : ' · متوقفة'}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => _editService(s),
+                    child: const Text('تعديل'),
+                  ),
+                ],
+              ),
+            ),
+          )),
+    ];
   }
 
   @override
@@ -221,36 +274,17 @@ class _AdminAccountsScreenState extends State<AdminAccountsScreen> {
           ),
           const SizedBox(height: 12),
           SectionTitle(title: 'أسعار الخدمات'),
-          ..._services.map((Map<String, dynamic> s) => Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: AppCard(
-                  child: Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text((s['name'] ?? '').toString(),
-                                style: Theme.of(context).textTheme.titleSmall),
-                            Text(
-                              '${(s['price'] ?? 0)} جنيه · ${s['nurse_share_type'] == 'fixed' ? '${s['nurse_share_value']} جنيه للممرض' : '${s['nurse_share_value']}% للممرض'}${(s['active'] as bool? ?? true) ? '' : ' · متوقفة'}',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ],
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => _editService(s),
-                        child: const Text('تعديل'),
-                      ),
-                    ],
-                  ),
-                ),
-              )),
+          ..._serviceRows('nursing', 'تمريض منزلي'),
+          ..._serviceRows('lab', 'تحاليل منزلية'),
           TextButton.icon(
-            onPressed: () => _editService(null),
+            onPressed: () => _editService(<String, dynamic>{'kind': 'nursing'}),
             icon: const Icon(Icons.add_rounded, size: 18),
-            label: const Text('أضف خدمة'),
+            label: const Text('أضف خدمة تمريض'),
+          ),
+          TextButton.icon(
+            onPressed: () => _editService(<String, dynamic>{'kind': 'lab'}),
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: const Text('أضف تحليل'),
           ),
           const SizedBox(height: 12),
           SectionTitle(title: 'الزيارات المكتملة'),

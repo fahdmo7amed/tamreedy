@@ -344,6 +344,7 @@ class RemoteRequests {
     required String shareType,
     required double shareValue,
     required bool active,
+    String kind = 'nursing',
   }) async {
     try {
       final dynamic res = await _db.rpc('admin_upsert_service', params: <String, dynamic>{
@@ -353,6 +354,7 @@ class RemoteRequests {
         'p_share_type': shareType,
         'p_share_value': shareValue,
         'p_active': active,
+        'p_kind': kind,
       });
       return res != null;
     } catch (_) {

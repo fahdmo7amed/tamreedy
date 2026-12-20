@@ -26,6 +26,8 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
   final TextEditingController _search = TextEditingController();
   String _category = 'الكل';
   List<ServiceItem> _remoteServices = const <ServiceItem>[];
+  final Map<String, String> _kinds = <String, String>{};
+  String _section = 'nursing';
 
   /// الخدمات بتيجي من جدول services في قاعدة البيانات، والكتالوج المحلي fallback.
   List<ServiceItem> get _all =>
@@ -50,6 +52,8 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
           .where((ServiceItem s) => s.name == name)
           .cast<ServiceItem?>()
           .firstWhere((ServiceItem? s) => true, orElse: () => null);
+      final String kind = (r['kind'] ?? 'nursing').toString();
+      _kinds[(r['id'] ?? name).toString()] = kind;
       mapped.add(ServiceItem(
         id: (r['id'] ?? name).toString(),
         name: name,
@@ -69,9 +73,21 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
     super.dispose();
   }
 
+  String _kindOf(ServiceItem s) {
+    final String? remote = _kinds[s.id];
+    if (remote != null) {
+      return remote;
+    }
+    return s.category == 'تمريض' ? 'nursing' : 'lab';
+  }
+
+  /// خدمات القسم الحالي بس (تمريض أو تحاليل).
+  List<ServiceItem> get _sectionItems =>
+      _all.where((ServiceItem s) => _kindOf(s) == _section).toList(growable: false);
+
   List<String> get _categories {
     final Set<String> set = <String>{'الكل'};
-    for (final ServiceItem s in _all) {
+    for (final ServiceItem s in _sectionItems) {
       set.add(s.category);
     }
     return set.toList(growable: false);
@@ -79,8 +95,8 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
 
   List<ServiceItem> get _visible {
     final String q = _search.text.trim();
-    return _all.where((ServiceItem s) {
-      if (_category != 'الكل' && s.category != _category) {
+    return _sectionItems.where((ServiceItem s) {
+      if (_section == 'lab' && _category != 'الكل' && s.category != _category) {
         return false;
       }
       if (q.isEmpty) {
@@ -120,15 +136,58 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 12),
+                Row(
+                  children: <Widget>[
+                    for (final List<String> sec in const <List<String>>[
+                      <String>['nursing', 'تمريض منزلي'],
+                      <String>['lab', 'تحاليل منزلية'],
+                    ])
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 6),
+                          child: GestureDetector(
+                            onTap: () => setState(() {
+                              _section = sec[0];
+                              _category = 'الكل';
+                            }),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: _section == sec[0] ? AppColors.navy : AppColors.white,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: _section == sec[0] ? AppColors.navy : AppColors.line,
+                                ),
+                              ),
+                              child: Text(
+                                sec[1],
+                                style: TextStyle(
+                                  fontFamily: 'Cairo',
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: _section == sec[0] ? AppColors.white : AppColors.ink,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
                 TextField(
                   controller: _search,
                   onChanged: (String value) => setState(() {}),
-                  decoration: const InputDecoration(
-                    hintText: 'دوّر بالاسم — مثلاً CBC أو حقن',
-                    prefixIcon: Icon(Icons.search_rounded, size: 20),
+                  decoration: InputDecoration(
+                    hintText: _section == 'lab'
+                        ? 'دوّر بالاسم — مثلاً CBC أو فيتامين د'
+                        : 'دوّر بالاسم — مثلاً حقن أو غيار',
+                    prefixIcon: const Icon(Icons.search_rounded, size: 20),
                   ),
                 ),
                 const SizedBox(height: 10),
+                if (_section == 'lab')
                 SizedBox(
                   height: 38,
                   child: ListView(
