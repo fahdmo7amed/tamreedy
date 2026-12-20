@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/catalog.dart';
+import '../../data/remote_requests.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
@@ -10,10 +11,60 @@ import 'service_pick_screen.dart';
 import 'tracking_screen.dart';
 
 /// رئيسية العميل: الترحيب، الخدمات وأسعارها، والزيارة الجارية.
-class ClientHomeScreen extends StatelessWidget {
+class ClientHomeScreen extends StatefulWidget {
   const ClientHomeScreen({super.key, required this.onOpenOrders});
 
   final VoidCallback onOpenOrders;
+
+  @override
+  State<ClientHomeScreen> createState() => _ClientHomeScreenState();
+}
+
+class _ClientHomeScreenState extends State<ClientHomeScreen> {
+  List<ServiceItem> _nursing = const <ServiceItem>[];
+  List<ServiceItem> _labs = const <ServiceItem>[];
+  bool _loading = true;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
+    final RemoteRequests remote = AppScope.read(context).remote;
+    final List<Map<String, dynamic>> rows = await remote.services();
+    if (!mounted) {
+      return;
+    }
+    final List<ServiceItem> nursing = <ServiceItem>[];
+    final List<ServiceItem> labs = <ServiceItem>[];
+    for (final Map<String, dynamic> r in rows) {
+      if (r['active'] == false) {
+        continue;
+      }
+      final ServiceItem item = serviceItemFromRow(r);
+      if (item.name.isEmpty) {
+        continue;
+      }
+      if (serviceKind(r) == 'lab') {
+        labs.add(item);
+      } else {
+        nursing.add(item);
+      }
+    }
+    setState(() {
+      _nursing = nursing;
+      _labs = labs;
+      _loading = false;
+      _failed = nursing.isEmpty && labs.isEmpty;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -70,7 +121,7 @@ class ClientHomeScreen extends StatelessWidget {
             SectionTitle(
               title: 'زيارة جارية',
               action: 'كل الطلبات',
-              onAction: onOpenOrders,
+              onAction: widget.onOpenOrders,
             ),
             _ActiveVisitCard(
               request: active,
@@ -82,25 +133,99 @@ class ClientHomeScreen extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 20),
-          const SectionTitle(title: 'الخدمات'),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            childAspectRatio: 1.18,
-            children: kServices
-                .map((ServiceItem service) => _ServiceTile(
-                      service: service,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (BuildContext context) => ServicePickScreen(initialServiceId: service.id),
-                        ),
-                      ),
-                    ))
-                .toList(),
+          SectionTitle(
+            title: 'تمريض منزلي',
+            action: 'شوف الكل',
+            onAction: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (BuildContext context) =>
+                    const ServicePickScreen(initialSection: 'nursing'),
+              ),
+            ),
           ),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 20),
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2.4)),
+            )
+          else if (_failed)
+            AppCard(
+              child: Column(
+                children: <Widget>[
+                  const Icon(Icons.wifi_off_rounded, color: AppColors.goldDark),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'مش قادرين نجيب الخدمات دلوقتي.',
+                    style: TextStyle(fontFamily: 'Cairo', fontSize: 13, color: AppColors.navy),
+                  ),
+                  const SizedBox(height: 8),
+                  SecondaryButton(label: 'جرب تاني', icon: Icons.refresh_rounded, onPressed: _load),
+                ],
+              ),
+            )
+          else ...<Widget>[
+            GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              childAspectRatio: 1.18,
+              children: _nursing
+                  .take(4)
+                  .map((ServiceItem service) => _ServiceTile(
+                        service: service,
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (BuildContext context) => ServicePickScreen(
+                              initialServiceId: service.id,
+                              initialSection: 'nursing',
+                            ),
+                          ),
+                        ),
+                      ))
+                  .toList(),
+            ),
+            const SizedBox(height: 20),
+            SectionTitle(
+              title: 'تحاليل منزلية',
+              action: 'شوف الكل',
+              onAction: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (BuildContext context) =>
+                      const ServicePickScreen(initialSection: 'lab'),
+                ),
+              ),
+            ),
+            if (_labs.isEmpty)
+              const Text(
+                'مفيش تحاليل متاحة دلوقتي.',
+                style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5, color: AppColors.muted),
+              )
+            else
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                childAspectRatio: 1.18,
+                children: _labs
+                    .take(4)
+                    .map((ServiceItem service) => _ServiceTile(
+                          service: service,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (BuildContext context) => ServicePickScreen(
+                                initialServiceId: service.id,
+                                initialSection: 'lab',
+                              ),
+                            ),
+                          ),
+                        ))
+                    .toList(),
+              ),
+          ],
           const SizedBox(height: 20),
           const SectionTitle(title: 'ليه تمريضي'),
           const AppCard(

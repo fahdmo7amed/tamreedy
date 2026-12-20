@@ -26,7 +26,7 @@ const List<ServiceItem> kServices = <ServiceItem>[
     id: 'injection',
     name: 'حقن ومحاليل',
     description: 'حقن عضل أو وريد ومحاليل بالمنزل',
-    price: 150,
+    price: 0,
     minutes: 45,
     icon: Icons.vaccines_outlined,
   ),
@@ -34,7 +34,7 @@ const List<ServiceItem> kServices = <ServiceItem>[
     id: 'dressing',
     name: 'غيار جروح',
     description: 'تنظيف الجرح وتغيير الغيار والمتابعة',
-    price: 180,
+    price: 0,
     minutes: 30,
     icon: Icons.healing_outlined,
   ),
@@ -42,7 +42,7 @@ const List<ServiceItem> kServices = <ServiceItem>[
     id: 'elderly',
     name: 'رعاية كبار السن',
     description: 'متابعة العلامات الحيوية والأدوية والنظافة',
-    price: 250,
+    price: 0,
     minutes: 120,
     icon: Icons.elderly_outlined,
   ),
@@ -50,7 +50,7 @@ const List<ServiceItem> kServices = <ServiceItem>[
     id: 'labs',
     name: 'تحاليل منزلية',
     description: 'سحب عينة الدم بالمنزل وإرسالها للمعمل',
-    price: 200,
+    price: 0,
     minutes: 40,
     icon: Icons.science_outlined,
   ),
@@ -237,3 +237,25 @@ const List<ServiceItem> kLabTests = <ServiceItem>[
 
 /// كل الخدمات اللي المريض بيختار منها.
 List<ServiceItem> get kAllServices => <ServiceItem>[...kServices, ...kLabTests];
+
+/// تحويل صف من جدول services لخدمة في الواجهة (السعر دايمًا من الداتابيز).
+ServiceItem serviceItemFromRow(Map<String, dynamic> row) {
+  final String name = (row['name'] ?? '').toString();
+  final ServiceItem? local = kAllServices
+      .where((ServiceItem s) => s.name == name)
+      .cast<ServiceItem?>()
+      .firstWhere((ServiceItem? s) => true, orElse: () => null);
+  return ServiceItem(
+    id: (row['id'] ?? name).toString(),
+    name: name,
+    description: local?.description ?? 'خدمة',
+    price: ((row['price'] as num?) ?? 0).round(),
+    minutes: local?.minutes ?? 0,
+    icon: local?.icon ?? Icons.medical_services_outlined,
+    category: (row['category'] ?? local?.category ?? 'خدمات').toString(),
+  );
+}
+
+/// نوع الخدمة: nursing أو lab.
+String serviceKind(Map<String, dynamic> row) =>
+    (row['kind'] ?? 'nursing').toString();

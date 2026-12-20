@@ -12,9 +12,10 @@ import 'draft.dart';
 
 /// الخطوة ١: اختيار الخدمة.
 class ServicePickScreen extends StatefulWidget {
-  const ServicePickScreen({super.key, this.initialServiceId});
+  const ServicePickScreen({super.key, this.initialServiceId, this.initialSection = 'nursing'});
 
   final String? initialServiceId;
+  final String initialSection;
 
   @override
   State<ServicePickScreen> createState() => _ServicePickScreenState();
@@ -27,7 +28,9 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
   String _category = 'الكل';
   List<ServiceItem> _remoteServices = const <ServiceItem>[];
   final Map<String, String> _kinds = <String, String>{};
-  String _section = 'nursing';
+  late String _section = widget.initialSection;
+  bool _loading = true;
+  bool _failed = false;
 
   /// الخدمات بتيجي من جدول services في قاعدة البيانات، والكتالوج المحلي fallback.
   List<ServiceItem> get _all =>
@@ -48,23 +51,22 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
       if (name.isEmpty) {
         continue;
       }
-      final ServiceItem? local = kAllServices
-          .where((ServiceItem s) => s.name == name)
-          .cast<ServiceItem?>()
-          .firstWhere((ServiceItem? s) => true, orElse: () => null);
-      final String kind = (r['kind'] ?? 'nursing').toString();
-      _kinds[(r['id'] ?? name).toString()] = kind;
-      mapped.add(ServiceItem(
-        id: (r['id'] ?? name).toString(),
-        name: name,
-        description: local?.description ?? 'خدمة',
-        price: ((r['price'] as num?) ?? 0).round(),
-        minutes: local?.minutes ?? 0,
-        icon: local?.icon ?? Icons.medical_services_outlined,
-        category: (r['category'] ?? local?.category ?? 'خدمات').toString(),
-      ));
+      _kinds[(r['id'] ?? name).toString()] = serviceKind(r);
+      mapped.add(serviceItemFromRow(r));
     }
-    setState(() => _remoteServices = mapped);
+    setState(() {
+      _loading = false;
+      _failed = mapped.isEmpty;
+      _remoteServices = mapped;
+      if (_selected != null) {
+        for (final ServiceItem item in mapped) {
+          if (item.id == _selected) {
+            _draft.service = item;
+            break;
+          }
+        }
+      }
+    });
   }
 
   @override
@@ -205,6 +207,36 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
+                if (_loading)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: Center(child: CircularProgressIndicator(strokeWidth: 2.4)),
+                  )
+                else if (_failed)
+                  AppCard(
+                    child: Column(
+                      children: <Widget>[
+                        const Icon(Icons.wifi_off_rounded, color: AppColors.goldDark),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'مش قادرين نجيب الخدمات دلوقتي.',
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 13, color: AppColors.navy),
+                        ),
+                        const SizedBox(height: 8),
+                        SecondaryButton(
+                          label: 'جرب تاني',
+                          icon: Icons.refresh_rounded,
+                          onPressed: () => _loadServices(),
+                        ),
+                      ],
+                    ),
+                  )
+                else if (_visible.isEmpty)
+                  const EmptyState(
+                    icon: Icons.search_off_rounded,
+                    title: 'مفيش نتايج',
+                    message: 'جرب كلمة تانية أو غيّر القسم.',
+                  ),
                 ..._visible.map((ServiceItem service) {
                   final bool selected = _selected == service.id;
                   return Padding(
