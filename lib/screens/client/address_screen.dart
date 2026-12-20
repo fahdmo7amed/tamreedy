@@ -1,0 +1,139 @@
+import 'package:flutter/material.dart';
+
+import '../../data/catalog.dart';
+import '../../data/models.dart';
+import '../../state/app_state.dart';
+import '../../theme/app_colors.dart';
+import '../../widgets/pickers.dart';
+import 'draft.dart';
+import 'service_pick_screen.dart';
+import 'time_screen.dart';
+
+/// الخطوة ٢: المحافظة والعنوان.
+class AddressScreen extends StatefulWidget {
+  const AddressScreen({super.key, required this.draft});
+
+  final RequestDraft draft;
+
+  @override
+  State<AddressScreen> createState() => _AddressScreenState();
+}
+
+class _AddressScreenState extends State<AddressScreen> {
+  final TextEditingController _address = TextEditingController();
+  String? _governorate;
+
+  @override
+  void initState() {
+    super.initState();
+    _address.text = widget.draft.address;
+    _governorate = widget.draft.governorate;
+  }
+
+  @override
+  void dispose() {
+    _address.dispose();
+    super.dispose();
+  }
+
+  bool get _valid => _governorate != null && _address.text.trim().length >= 5;
+
+  void _next() {
+    widget.draft
+      ..governorate = _governorate
+      ..address = _address.text.trim();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (BuildContext context) => TimeScreen(draft: widget.draft)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppState state = AppScope.of(context);
+    final List<String> active = state.governorates
+        .where((Governorate g) => g.active)
+        .map((Governorate g) => g.name)
+        .toList();
+
+    return RequestStepScaffold(
+      title: 'مكان الزيارة',
+      step: 2,
+      actionLabel: 'كمّل',
+      enabled: _valid,
+      onAction: _next,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text('الزيارة فين؟', style: Theme.of(context).textTheme.headlineMedium),
+          const SizedBox(height: 4),
+          Text(
+            'العنوان بيوصل للممرض بعد ما يقبل الطلب.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 18),
+          PickerField(
+            label: 'المحافظة',
+            value: _governorate,
+            icon: Icons.place_outlined,
+            placeholder: 'اختار المحافظة',
+            onTap: () async {
+              final String? picked = await showOptionSheet(
+                context,
+                title: 'المحافظة',
+                options: active.isEmpty ? kGovernorates : active,
+                selected: _governorate,
+              );
+              if (picked != null) {
+                setState(() => _governorate = picked);
+              }
+            },
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'العنوان بالتفصيل',
+            style: TextStyle(
+              fontFamily: 'Cairo',
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.muted,
+            ),
+          ),
+          const SizedBox(height: 6),
+          TextField(
+            controller: _address,
+            maxLines: 3,
+            onChanged: (String value) => setState(() {}),
+            decoration: const InputDecoration(
+              hintText: 'اسم الشارع، رقم العمارة، الدور، علامة مميزة',
+            ),
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.goldSoft,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Row(
+              children: <Widget>[
+                Icon(Icons.lock_outline_rounded, size: 16, color: AppColors.goldDark),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'العنوان بيظهر للممرض اللي هيقبل الزيارة بس.',
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 11.5,
+                      color: AppColors.goldDark,
+                      height: 1.6,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
