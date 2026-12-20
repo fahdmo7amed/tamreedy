@@ -5,6 +5,37 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/supabase_config.dart';
 
 /// صف واحد من جدول `requests` على السيرفر المشترك.
+/// طلب متاح للممرض قبل ما ياخده: بيانات عامة بس.
+class PendingItem {
+  const PendingItem({
+    required this.id,
+    required this.governorate,
+    required this.service,
+    required this.createdAt,
+    required this.hasLocation,
+    required this.distanceKm,
+  });
+
+  final String id;
+  final String governorate;
+  final String service;
+  final DateTime createdAt;
+  final bool hasLocation;
+  final double? distanceKm;
+
+  factory PendingItem.fromRow(Map<String, dynamic> row) {
+    return PendingItem(
+      id: (row['id'] ?? '').toString(),
+      governorate: (row['governorate'] ?? '').toString(),
+      service: (row['service_type'] ?? '').toString(),
+      createdAt:
+          DateTime.tryParse((row['created_at'] ?? '').toString())?.toLocal() ?? DateTime.now(),
+      hasLocation: row['has_location'] == true,
+      distanceKm: (row['distance_km'] as num?)?.toDouble(),
+    );
+  }
+}
+
 class SharedRequest {
   const SharedRequest({
     required this.id,
@@ -281,19 +312,40 @@ class RemoteRequests {
     if (!_ready || active == null) {
       throw const BackendUnavailable('سجّل دخول الأول.');
     }
+    return claimById(request.id);
+  }
+
+  /// الحجز بيحصل على السيرفر (claim_request): أول واحد بيكسب، والتاني بيرجع فاضي.
+  Future<bool> claimById(String id) async {
+    if (!_ready || session == null) {
+      throw const BackendUnavailable('سجّل دخول الأول.');
+    }
     try {
-      final List<dynamic> rows = await _db
-          .from('requests')
-          .update(<String, dynamic>{
-            'status': 'accepted',
-            'nurse_id': active.user.id,
-            'nurse_name': nurseName,
-            'accepted_at': DateTime.now().toUtc().toIso8601String(),
-          })
-          .eq('id', request.id)
-          .eq('status', 'pending')
-          .select() as List<dynamic>;
-      return rows.isNotEmpty;
+      final dynamic rows =
+          await _db.rpc('claim_request', params: <String, dynamic>{'p_id': id});
+      return (rows as List<dynamic>).isNotEmpty;
+    } catch (_) {
+      throw const BackendUnavailable(_offlineMessage);
+    }
+  }
+
+  /// قايمة الطلبات المتاحة للممرض: من غير اسم ولا تليفون ولا عنوان ولا إحداثيات.
+  /// المسافة بترجع محسوبة من السيرفر.
+  Future<List<PendingItem>> pendingForNurse({double? lat, double? lng}) async {
+    if (!_ready) {
+      throw const BackendUnavailable(_notConfiguredMessage);
+    }
+    if (!isSignedIn) {
+      throw const BackendUnavailable('سجّل دخول الأول عشان تشوف الطلبات.');
+    }
+    try {
+      final dynamic rows = await _db.rpc(
+        'nurse_pending',
+        params: <String, dynamic>{'p_lat': lat, 'p_lng': lng},
+      );
+      return (rows as List<dynamic>)
+          .map((dynamic row) => PendingItem.fromRow(Map<String, dynamic>.from(row as Map)))
+          .toList(growable: false);
     } catch (_) {
       throw const BackendUnavailable(_offlineMessage);
     }

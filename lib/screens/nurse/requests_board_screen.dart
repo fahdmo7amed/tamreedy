@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -29,12 +31,81 @@ class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
   Fix? _fix;
   String? _fixReason;
   bool _locating = false;
+  List<PendingItem> _pending = const <PendingItem>[];
+  bool _pendingLoading = true;
+  String? _pendingError;
+  Timer? _timer;
 
   @override
   void initState() {
     super.initState();
     if (!widget.adminMode) {
-      _locate();
+      _boot();
+      // القايمة بتيجي من دالة على السيرفر، فبنطلبها كل ٢٠ ثانية.
+      _timer = Timer.periodic(const Duration(seconds: 20), (_) => _refresh());
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _boot() async {
+    await _locate();
+    await _refresh();
+  }
+
+  Future<void> _refresh() async {
+    if (widget.adminMode || !mounted) {
+      return;
+    }
+    final AppState state = AppScope.read(context);
+    try {
+      final List<PendingItem> items =
+          await state.remote.pendingForNurse(lat: _fix?.lat, lng: _fix?.lng);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _pending = items;
+        _pendingError = null;
+        _pendingLoading = false;
+      });
+    } on BackendUnavailable catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _pendingError = error.message;
+        _pendingLoading = false;
+      });
+    }
+  }
+
+  Future<void> _claimPending(PendingItem item) async {
+    final AppState state = AppScope.read(context);
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    setState(() => _busyId = item.id);
+    try {
+      final bool won = await state.remote.claimById(item.id);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            won
+                ? 'الطلب بقى ليك. بيانات المريض ظهرت تحت في «طلباتي».'
+                : 'الطلب اتاخد من ممرض تاني',
+          ),
+        ),
+      );
+      await _refresh();
+    } on BackendUnavailable catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
+    } finally {
+      if (mounted) {
+        setState(() => _busyId = null);
+      }
     }
   }
 
@@ -128,6 +199,10 @@ class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
   Widget build(BuildContext context) {
     final AppState state = AppScope.of(context);
     final RemoteRequests remote = state.remote;
+
+    if (!widget.adminMode && remote.isConfigured) {
+      return _nurseView(context, remote);
+    }
 
     final Widget body = !remote.isConfigured
         ? _localFallback(state)
@@ -232,6 +307,127 @@ class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
           ),
           if (widget.adminMode) _filterBar(),
           Expanded(child: list),
+        ],
+      ),
+    );
+  }
+
+  /// شاشة الممرض: قايمة مجهولة الهوية للطلبات المتاحة + طلباته هو بعد الحجز.
+  Widget _nurseView(BuildContext context, RemoteRequests remote) {
+    return SafeArea(
+      bottom: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text('الطلبات', style: Theme.of(context).textTheme.headlineMedium),
+                      Text(
+                        'الأقرب ليك الأول. بيانات المريض بتظهر بعد ما تستلم الطلب.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'تحديث',
+                  icon: const Icon(Icons.refresh_rounded, color: AppColors.muted),
+                  onPressed: () {
+                    _locate();
+                    _refresh();
+                  },
+                ),
+              ],
+            ),
+          ),
+          if (_fix == null) _locationCard(),
+          Expanded(
+            child: RefreshIndicator(
+              color: AppColors.gold,
+              onRefresh: () async {
+                await _locate();
+                await _refresh();
+              },
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+                children: <Widget>[
+                  if (_pendingLoading)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 24),
+                      child: Center(child: CircularProgressIndicator(color: AppColors.gold)),
+                    )
+                  else if (_pendingError != null)
+                    AppCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text('مش قادرين نجيب الطلبات',
+                              style: Theme.of(context).textTheme.titleMedium),
+                          const SizedBox(height: 6),
+                          Text(_pendingError!, style: Theme.of(context).textTheme.bodySmall),
+                          const SizedBox(height: 12),
+                          SecondaryButton(
+                            label: 'حاول تاني',
+                            onPressed: () => _refresh(),
+                          ),
+                        ],
+                      ),
+                    )
+                  else if (_pending.isEmpty)
+                    const EmptyState(
+                      icon: Icons.inbox_outlined,
+                      title: 'مفيش طلبات متاحة دلوقتي',
+                      message: 'أول ما يوصل طلب في محافظتك أو المحافظات المجاورة هيظهر هنا.',
+                    )
+                  else
+                    ..._pending.map((PendingItem item) => Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: _PendingCard(
+                            item: item,
+                            busy: _busyId == item.id,
+                            onClaim: () => _claimPending(item),
+                          ),
+                        )),
+                  StreamBuilder<List<SharedRequest>>(
+                    stream: remote.watchRequests(),
+                    builder: (BuildContext context, AsyncSnapshot<List<SharedRequest>> snapshot) {
+                      final List<SharedRequest> mine = snapshot.data ?? <SharedRequest>[];
+                      if (mine.isEmpty) {
+                        return const SizedBox.shrink();
+                      }
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          const SizedBox(height: 8),
+                          Text('طلباتي', style: Theme.of(context).textTheme.titleMedium),
+                          const SizedBox(height: 8),
+                          ...mine.map((SharedRequest request) => Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: _RequestCard(
+                                  request: request,
+                                  admin: false,
+                                  mine: true,
+                                  busy: false,
+                                  distance: _km(request),
+                                  onClaim: () {},
+                                  onMaps: () => _openMaps(request),
+                                ),
+                              )),
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -447,7 +643,7 @@ class _RequestCard extends StatelessWidget {
               label: 'وقت القبول',
               value: '${dayLabelLong(request.acceptedAt!)} · ${clockLabel(request.acceptedAt!)}',
             ),
-          if (request.isPending) ...<Widget>[
+          if (request.isPending && !admin) ...<Widget>[
             const SizedBox(height: 10),
             PrimaryButton(
               label: 'استلم الطلب',
@@ -462,6 +658,55 @@ class _RequestCard extends StatelessWidget {
               onPressed: onMaps,
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _PendingCard extends StatelessWidget {
+  const _PendingCard({required this.item, required this.busy, required this.onClaim});
+
+  final PendingItem item;
+  final bool busy;
+  final VoidCallback onClaim;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text('طلب جديد', style: Theme.of(context).textTheme.titleMedium),
+              ),
+              _StatusPill(status: 'pending'),
+            ],
+          ),
+          const SizedBox(height: 6),
+          if (item.service.isNotEmpty) InfoRow(label: 'الخدمة', value: item.service),
+          InfoRow(label: 'المحافظة', value: item.governorate),
+          InfoRow(
+            label: 'المسافة',
+            value: item.distanceKm == null ? 'المسافة غير معروفة' : kmLabel(item.distanceKm!),
+          ),
+          InfoRow(
+            label: 'وصل',
+            value: '${dayLabelLong(item.createdAt)} · ${clockLabel(item.createdAt)}',
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'الاسم والتليفون والعنوان بيظهروا بعد ما تستلم الطلب.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 10),
+          PrimaryButton(
+            label: 'استلم الطلب',
+            loading: busy,
+            onPressed: busy ? null : onClaim,
+          ),
         ],
       ),
     );
