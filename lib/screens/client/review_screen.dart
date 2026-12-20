@@ -74,6 +74,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       lat: pin?.latitude,
       lng: pin?.longitude,
       preferredGender: widget.draft.preferredGender,
+      paymentMethod: widget.draft.paymentMethod,
     );
     if (!mounted) {
       return;
@@ -202,6 +203,78 @@ class _ReviewScreenState extends State<ReviewScreen> {
           ),
           const SizedBox(height: 16),
           const Text(
+            'هتدفع إزاي؟',
+            style: TextStyle(
+              fontFamily: 'Cairo',
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.muted,
+            ),
+          ),
+          const SizedBox(height: 6),
+          ..._paymentOptions.map((_PaymentOption option) {
+            final bool selected = widget.draft.paymentMethod == option.key;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: _saving
+                    ? null
+                    : () => setState(() => widget.draft.paymentMethod = option.key),
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: selected ? const Color(0xFFFDF8EE) : AppColors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: selected ? AppColors.gold : AppColors.line,
+                      width: selected ? 1.6 : 1,
+                    ),
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      Icon(option.icon, size: 20, color: AppColors.goldDark),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              option.label,
+                              style: const TextStyle(
+                                fontFamily: 'Cairo',
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.navy,
+                              ),
+                            ),
+                            Text(option.hint, style: Theme.of(context).textTheme.bodySmall),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        selected
+                            ? Icons.radio_button_checked_rounded
+                            : Icons.radio_button_unchecked_rounded,
+                        color: selected ? AppColors.gold : AppColors.line,
+                        size: 20,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }),
+          if (widget.draft.paymentMethod != 'cash')
+            Padding(
+              padding: const EdgeInsets.only(top: 2, bottom: 4),
+              child: Text(
+                'الدفع بيترتب بعد الزيارة. الطلب هيفضل «الدفع لسه» لحد ما الإدارة تأكد التحصيل.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          const SizedBox(height: 16),
+          const Text(
             'ملاحظات للممرض (اختياري)',
             style: TextStyle(
               fontFamily: 'Cairo',
@@ -261,3 +334,19 @@ class _ReviewScreenState extends State<ReviewScreen> {
     );
   }
 }
+
+class _PaymentOption {
+  const _PaymentOption(this.key, this.label, this.hint, this.icon);
+
+  final String key;
+  final String label;
+  final String hint;
+  final IconData icon;
+}
+
+const List<_PaymentOption> _paymentOptions = <_PaymentOption>[
+  _PaymentOption('cash', 'كاش عند الزيارة', 'بتدفع للممرض نقدًا بعد الزيارة.', Icons.payments_outlined),
+  _PaymentOption('wallet', 'محفظة موبايل', 'بعد الزيارة، الإدارة بتبعتلك طريقة التحويل.', Icons.smartphone_outlined),
+  _PaymentOption('instapay', 'إنستا باي', 'بعد الزيارة، الإدارة بتبعتلك طريقة التحويل.', Icons.account_balance_outlined),
+  _PaymentOption('visa', 'فيزا', 'بعد الزيارة، الإدارة بتبعتلك طريقة الدفع.', Icons.credit_card_outlined),
+];

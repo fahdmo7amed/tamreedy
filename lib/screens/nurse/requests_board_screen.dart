@@ -885,6 +885,7 @@ class _RequestCard extends StatelessWidget {
           const SizedBox(height: 6),
           if (request.service.isNotEmpty) InfoRow(label: 'الخدمة', value: request.service),
           InfoRow(label: 'مين يجي', value: request.preferredGenderLabel),
+          InfoRow(label: 'الدفع', value: request.paymentMethodLabel),
           InfoRow(
             label: 'المكان',
             value: (request.placeName != null && request.placeName!.isNotEmpty)

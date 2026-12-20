@@ -15,6 +15,9 @@ class RequestDraft {
   /// تفضيل المريض: أي حد / ممرض / ممرضة.
   String preferredGender = 'any';
 
+  /// طريقة الدفع (تسجيل بس).
+  String paymentMethod = 'cash';
+
   /// الموقع اللي المريض أكده على الخريطة في خطوة العنوان.
   LatLng? pin;
   String? placeName;

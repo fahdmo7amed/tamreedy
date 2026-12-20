@@ -75,7 +75,7 @@ function Dashboard({ data }) {
       <table>
         <thead>
           <tr><th>المريض</th><th>المكان</th><th>الخدمة</th>
-            <th>مين يجي</th><th>الحالة</th></tr>
+            <th>مين يجي</th><th>الدفع</th><th>الحالة</th></tr>
         </thead>
         <tbody>
           {(data.recent || []).map((r) => (
@@ -84,6 +84,7 @@ function Dashboard({ data }) {
               <td>{r.governorate}{r.markaz ? ` · ${r.markaz}` : ''}</td>
               <td>{r.service_type}</td>
               <td>{r.preferred_gender === 'male' ? 'ممرض' : r.preferred_gender === 'female' ? 'ممرضة' : 'أي حد'}</td>
+              <td>{r.payment_method === 'wallet' ? 'محفظة' : r.payment_method === 'instapay' ? 'إنستا باي' : r.payment_method === 'visa' ? 'فيزا' : 'كاش'}</td>
               <td>{STATUS[r.status] || r.status}</td>
             </tr>
           ))}
@@ -149,6 +150,7 @@ function Requests({ rows, onAction }) {
               <td>{r.governorate}{r.markaz ? ` · ${r.markaz}` : ''}</td>
               <td>{r.service_type}</td>
               <td>{r.preferred_gender === 'male' ? 'ممرض' : r.preferred_gender === 'female' ? 'ممرضة' : 'أي حد'}</td>
+              <td>{r.payment_method === 'wallet' ? 'محفظة' : r.payment_method === 'instapay' ? 'إنستا باي' : r.payment_method === 'visa' ? 'فيزا' : 'كاش'}</td>
               <td>{STATUS[r.status] || r.status}</td>
               <td>{r.rating ? `${r.rating}★` : '—'}</td>
               <td className="actions">
@@ -254,16 +256,18 @@ function Accounts({ data, services, onAction }) {
       </table>
       <h2>الزيارات المكتملة</h2>
       <table>
-        <thead><tr><th>المريض</th><th>الخدمة</th><th>المكان</th><th>الممرض</th><th>السعر</th><th>للممرض</th><th>للمنصة</th><th>اتحصّل</th><th>اتدفع</th></tr></thead>
+        <thead><tr><th>المريض</th><th>الخدمة</th><th>المكان</th><th>الممرض</th><th>السعر</th><th>الدفع</th><th>للممرض</th><th>للمنصة</th><th>اتحصّل</th><th>اتدفع</th></tr></thead>
         <tbody>
           {(data.rows || []).map((r) => (
             <tr key={r.id}>
               <td>{r.patient_name || 'مريض'}</td>
               <td>{r.service_type}</td>
               <td>{r.preferred_gender === 'male' ? 'ممرض' : r.preferred_gender === 'female' ? 'ممرضة' : 'أي حد'}</td>
+              <td>{r.payment_method === 'wallet' ? 'محفظة' : r.payment_method === 'instapay' ? 'إنستا باي' : r.payment_method === 'visa' ? 'فيزا' : 'كاش'}</td>
               <td>{r.governorate}{r.markaz ? ` · ${r.markaz}` : ''}</td>
               <td>{r.nurse_name || '—'}</td>
               <td>{r.service_price ?? 0}</td>
+              <td>{r.payment_method === 'wallet' ? 'محفظة' : r.payment_method === 'instapay' ? 'إنستا باي' : r.payment_method === 'visa' ? 'فيزا' : 'كاش'}</td>
               <td>{r.nurse_share_amount ?? 0}</td>
               <td>{r.platform_share_amount ?? 0}</td>
               <td><button onClick={() => onAction('collected', r)}>{r.collected_at ? 'اتحصّل ✓' : 'علّم'}</button></td>

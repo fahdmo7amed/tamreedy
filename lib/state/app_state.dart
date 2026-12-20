@@ -167,6 +167,7 @@ class AppState extends ChangeNotifier {
     double? lat,
     double? lng,
     String preferredGender = 'any',
+    String paymentMethod = 'cash',
   }) async {
     final AppUser? current = user;
     if (current == null) {
@@ -192,6 +193,7 @@ class AppState extends ChangeNotifier {
       createdAt: now,
       updatedAt: now,
       notes: notes,
+      paymentMethod: paymentMethod,
     );
     final ServiceRequest saved = await _repo.createRequest(request);
 
@@ -210,6 +212,7 @@ class AppState extends ChangeNotifier {
         lat: lat,
         lng: lng,
         preferredGender: preferredGender,
+        paymentMethod: paymentMethod,
       );
       syncError = null;
     } on BackendUnavailable catch (error) {

@@ -218,6 +218,7 @@ class ServiceRequest {
     required this.createdAt,
     required this.updatedAt,
     required this.notes,
+    this.paymentMethod = 'cash',
   });
 
   final String id;
@@ -242,6 +243,18 @@ class ServiceRequest {
   final DateTime createdAt;
   final DateTime updatedAt;
   final String notes;
+
+  /// طريقة الدفع المسجلة على الطلب (تسجيل بس، مفيش بوابة دفع).
+  final String paymentMethod;
+
+  String get paymentMethodLabel => switch (paymentMethod) {
+        'wallet' => 'محفظة موبايل',
+        'instapay' => 'إنستا باي',
+        'visa' => 'فيزا',
+        _ => 'كاش عند الزيارة',
+      };
+
+  bool get needsAdminCollection => paymentMethod != 'cash';
 
   bool get isOpen => status != RequestStatus.completed && status != RequestStatus.cancelled;
 
@@ -273,6 +286,7 @@ class ServiceRequest {
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       notes: notes ?? this.notes,
+      paymentMethod: paymentMethod,
     );
   }
 
@@ -295,6 +309,7 @@ class ServiceRequest {
         'createdAt': createdAt.toIso8601String(),
         'updatedAt': updatedAt.toIso8601String(),
         'notes': notes,
+        'paymentMethod': paymentMethod,
       };
 
   factory ServiceRequest.fromJson(Map<String, dynamic> json) => ServiceRequest(
@@ -316,6 +331,7 @@ class ServiceRequest {
         createdAt: DateTime.tryParse((json['createdAt'] as String?) ?? '') ?? DateTime.now(),
         updatedAt: DateTime.tryParse((json['updatedAt'] as String?) ?? '') ?? DateTime.now(),
         notes: (json['notes'] as String?) ?? '',
+        paymentMethod: (json['paymentMethod'] as String?) ?? 'cash',
       );
 }
 

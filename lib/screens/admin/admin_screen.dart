@@ -109,7 +109,16 @@ class _RequestsTab extends StatelessWidget {
   final String filter;
   final ValueChanged<String> onFilter;
 
-  static const List<String> _filters = <String>['الكل', 'مستني ممرض', 'جارية', 'خلصت'];
+  static const List<String> _filters = <String>[
+    'الكل',
+    'مستني ممرض',
+    'جارية',
+    'خلصت',
+    'كاش',
+    'محفظة',
+    'إنستا باي',
+    'فيزا',
+  ];
 
   List<ServiceRequest> get _visible {
     switch (filter) {
@@ -124,6 +133,14 @@ class _RequestsTab extends StatelessWidget {
             .toList();
       case 'خلصت':
         return requests.where((ServiceRequest r) => r.status == RequestStatus.completed).toList();
+      case 'كاش':
+        return requests.where((ServiceRequest r) => r.paymentMethod == 'cash').toList();
+      case 'محفظة':
+        return requests.where((ServiceRequest r) => r.paymentMethod == 'wallet').toList();
+      case 'إنستا باي':
+        return requests.where((ServiceRequest r) => r.paymentMethod == 'instapay').toList();
+      case 'فيزا':
+        return requests.where((ServiceRequest r) => r.paymentMethod == 'visa').toList();
       default:
         return requests;
     }
@@ -236,7 +253,7 @@ class _RequestsTab extends StatelessWidget {
                         children: <Widget>[
                           Expanded(
                             child: Text(
-                              '${request.clientName} · ${request.serviceName}',
+                              '${request.clientName} · ${request.serviceName} · ${request.paymentMethodLabel}',
                               style: const TextStyle(
                                 fontFamily: 'Cairo',
                                 fontSize: 13.5,

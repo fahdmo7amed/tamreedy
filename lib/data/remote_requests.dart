@@ -64,6 +64,7 @@ class SharedRequest {
     this.lat,
     this.lng,
     this.preferredGender,
+    this.paymentMethod,
   });
 
   final String id;
@@ -91,6 +92,14 @@ class SharedRequest {
   bool get isPending => status == 'pending';
 
   final String? preferredGender;
+  final String? paymentMethod;
+
+  String get paymentMethodLabel => switch (paymentMethod) {
+        'wallet' => 'محفظة موبايل',
+        'instapay' => 'إنستا باي',
+        'visa' => 'فيزا',
+        _ => 'كاش عند الزيارة',
+      };
 
   String get preferredGenderLabel => switch (preferredGender) {
         'male' => 'ممرض',
@@ -119,6 +128,7 @@ class SharedRequest {
       lat: (row['lat'] as num?)?.toDouble(),
       lng: (row['lng'] as num?)?.toDouble(),
       preferredGender: row['preferred_gender']?.toString(),
+      paymentMethod: row['payment_method']?.toString(),
     );
   }
 }
@@ -420,6 +430,7 @@ class RemoteRequests {
     double? lng,
     String? status,
     String? preferredGender,
+    String? paymentMethod,
   }) async {
     final dynamic ok = await _db.rpc('admin_update_request', params: <String, dynamic>{
       'p_id': id,
@@ -752,6 +763,7 @@ class RemoteRequests {
     double? lat,
     double? lng,
     String preferredGender = 'any',
+    String paymentMethod = 'cash',
   }) async {
     if (!_ready) {
       throw const BackendUnavailable(_notConfiguredMessage);
@@ -766,6 +778,7 @@ class RemoteRequests {
         'status': 'pending',
         'governorate': governorate,
         'preferred_gender': preferredGender,
+        'payment_method': paymentMethod,
         if (markaz != null && markaz.isNotEmpty) 'markaz': markaz,
         if (placeName != null && placeName.isNotEmpty) 'place_name': placeName,
         if (lat != null && lng != null) 'lat': lat,

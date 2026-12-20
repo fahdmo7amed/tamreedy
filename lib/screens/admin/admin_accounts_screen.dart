@@ -308,7 +308,12 @@ class _AdminAccountsScreenState extends State<AdminAccountsScreen> {
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                         Text(
-                          'نصيب الممرض: ${money(((r['nurse_share_amount'] as num?) ?? 0).toDouble())} · نصيب المنصة: ${money(((r['platform_share_amount'] as num?) ?? 0).toDouble())}',
+                          'نصيب الممرض: ${money(((r['nurse_share_amount'] as num?) ?? 0).toDouble())} · نصيب المنصة: ${money(((r['platform_share_amount'] as num?) ?? 0).toDouble())} · الدفع: ${switch (r['payment_method']) {
+                            'wallet' => 'محفظة',
+                            'instapay' => 'إنستا باي',
+                            'visa' => 'فيزا',
+                            _ => 'كاش',
+                          }}',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                         Text(
