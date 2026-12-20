@@ -550,18 +550,6 @@ class RemoteRequests {
     }
   }
 
-  /// المشرف بس: قبول أو رفض ممرض.
-  Future<void> setNurseStatus(String userId, String status) async {
-    if (!_ready) {
-      throw const BackendUnavailable(_notConfiguredMessage);
-    }
-    try {
-      await _db.from('profiles').update(<String, dynamic>{'status': status}).eq('user_id', userId);
-    } catch (_) {
-      throw const BackendUnavailable(_offlineMessage);
-    }
-  }
-
   /// حجز الطلب: أول ممرض بس هو اللي بينجح.
   Future<bool> claim(SharedRequest request, {required String nurseName}) async {
     final Session? active = session;
