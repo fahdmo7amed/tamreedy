@@ -89,6 +89,60 @@ class RemoteRequests {
 
   SupabaseClient get _db => Supabase.instance.client;
 
+  // ---------------------------------------------------------------------------
+  // دخول الطاقم (مشرف/ممرض). المريض مش محتاج حساب.
+  // ---------------------------------------------------------------------------
+
+  Session? get session => _ready ? Supabase.instance.client.auth.currentSession : null;
+
+  bool get isSignedIn => session != null;
+
+  Stream<AuthState> get authChanges => _ready
+      ? Supabase.instance.client.auth.onAuthStateChange
+      : const Stream<AuthState>.empty();
+
+  Future<void> signIn({required String email, required String password}) async {
+    if (!_ready) {
+      throw const BackendUnavailable(_notConfiguredMessage);
+    }
+    try {
+      await _db.auth.signInWithPassword(email: email.trim(), password: password);
+    } on AuthException {
+      throw const BackendUnavailable('الإيميل أو كلمة السر مش صح. جرب تاني.');
+    } catch (_) {
+      throw const BackendUnavailable(_offlineMessage);
+    }
+  }
+
+  Future<void> signOut() async {
+    if (!_ready) {
+      return;
+    }
+    try {
+      await _db.auth.signOut();
+    } catch (_) {
+      // مفيش نت؟ الجلسة المحلية بتتمسح برضه في المرة الجاية.
+    }
+  }
+
+  /// دور المستخدم الحالي: admin أو nurse، أو فاضي لو مفيش بروفايل.
+  Future<String> currentRole() async {
+    final Session? active = session;
+    if (!_ready || active == null) {
+      return '';
+    }
+    try {
+      final Map<String, dynamic>? row = await _db
+          .from('profiles')
+          .select('role')
+          .eq('id', active.user.id)
+          .maybeSingle();
+      return (row?['role'] ?? '').toString();
+    } catch (_) {
+      return '';
+    }
+  }
+
   /// إرسال طلب جديد عشان الممرض يشوفه على أي جهاز تاني.
   Future<void> sendRequest({
     required String patientName,
@@ -119,6 +173,11 @@ class RemoteRequests {
     if (!_ready) {
       return Stream<List<SharedRequest>>.error(
         const BackendUnavailable(_notConfiguredMessage),
+      );
+    }
+    if (!isSignedIn) {
+      return Stream<List<SharedRequest>>.error(
+        const BackendUnavailable('سجّل دخول الأول عشان تشوف الطلبات.'),
       );
     }
     return _db

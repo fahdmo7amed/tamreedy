@@ -7,7 +7,8 @@ import '../../theme/app_colors.dart';
 import '../../utils/format.dart';
 import '../../widgets/common.dart';
 
-/// «الطلبات» عند الممرض: كل الطلبات اللي جاية من أي جهاز، وبتتحدث لوحدها.
+/// «الطلبات»: شاشة الطاقم. المشرف والممرض بيسجلوا دخول ويشوفوا كل الطلبات
+/// اللي جاية من أجهزة المرضى، وبيعتمدوا الطلب اللي ياخدوه.
 class RequestsBoardScreen extends StatefulWidget {
   const RequestsBoardScreen({super.key});
 
@@ -18,11 +19,35 @@ class RequestsBoardScreen extends StatefulWidget {
 class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
   int _attempt = 0;
   bool _accepting = false;
+  String _role = '';
+
+  Future<void> _loadRole() async {
+    final AppState state = AppScope.read(context);
+    final String role = await state.remote.currentRole();
+    if (mounted && role != _role) {
+      setState(() => _role = role);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final AppState state = AppScope.of(context);
     final RemoteRequests remote = state.remote;
+
+    if (remote.isConfigured && !remote.isSignedIn) {
+      return _LoginView(
+        remote: remote,
+        onSignedIn: () {
+          setState(() => _attempt++);
+          _loadRole();
+        },
+      );
+    }
+    if (remote.isConfigured && _role.isEmpty) {
+      _loadRole();
+    }
+
+    final String title = _role == 'admin' ? 'المشرف' : 'الطلبات';
 
     return SafeArea(
       bottom: false,
@@ -37,7 +62,7 @@ class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Text('الطلبات', style: Theme.of(context).textTheme.headlineMedium),
+                      Text(title, style: Theme.of(context).textTheme.headlineMedium),
                       Text(
                         'طلبات المرضى من كل الأجهزة، الأحدث الأول',
                         style: Theme.of(context).textTheme.bodySmall,
@@ -45,32 +70,20 @@ class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
                     ],
                   ),
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: remote.isConfigured ? AppColors.greenSoft : AppColors.amberSoft,
-                    borderRadius: BorderRadius.circular(30),
+                if (remote.isSignedIn)
+                  IconButton(
+                    tooltip: 'خروج',
+                    icon: const Icon(Icons.logout_rounded, color: AppColors.muted),
+                    onPressed: () async {
+                      await remote.signOut();
+                      if (mounted) {
+                        setState(() {
+                          _role = '';
+                          _attempt++;
+                        });
+                      }
+                    },
                   ),
-                  child: Row(
-                    children: <Widget>[
-                      Icon(
-                        remote.isConfigured ? Icons.wifi_tethering : Icons.wifi_off_rounded,
-                        size: 13,
-                        color: remote.isConfigured ? AppColors.green : AppColors.amber,
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        remote.isConfigured ? 'مباشر' : 'محلي',
-                        style: TextStyle(
-                          fontFamily: 'Cairo',
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: remote.isConfigured ? AppColors.green : AppColors.amber,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               ],
             ),
           ),
@@ -215,6 +228,130 @@ class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
                 child: _LocalRequestCard(request: request),
               )),
       ],
+    );
+  }
+}
+
+/// شاشة دخول الطاقم: المشرف أو الممرض.
+class _LoginView extends StatefulWidget {
+  const _LoginView({required this.remote, required this.onSignedIn});
+
+  final RemoteRequests remote;
+  final VoidCallback onSignedIn;
+
+  @override
+  State<_LoginView> createState() => _LoginViewState();
+}
+
+class _LoginViewState extends State<_LoginView> {
+  final TextEditingController _email = TextEditingController();
+  final TextEditingController _password = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.remote.signIn(email: _email.text, password: _password.text);
+      if (!mounted) {
+        return;
+      }
+      widget.onSignedIn();
+    } on BackendUnavailable catch (error) {
+      if (mounted) {
+        setState(() => _error = error.message);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(22, 28, 22, 24),
+        children: <Widget>[
+          const BrandMark(size: 64),
+          const SizedBox(height: 12),
+          Text('دخول الطاقم', style: Theme.of(context).textTheme.headlineMedium),
+          const SizedBox(height: 4),
+          Text(
+            'المشرف والممرض بيسجلوا دخول هنا عشان يشوفوا طلبات المرضى.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 20),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                TextField(
+                  controller: _email,
+                  keyboardType: TextInputType.emailAddress,
+                  textDirection: TextDirection.ltr,
+                  decoration: const InputDecoration(
+                    labelText: 'الإيميل',
+                    prefixIcon: Icon(Icons.alternate_email_rounded, size: 18),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _password,
+                  obscureText: true,
+                  textDirection: TextDirection.ltr,
+                  decoration: const InputDecoration(
+                    labelText: 'كلمة السر',
+                    prefixIcon: Icon(Icons.lock_outline_rounded, size: 18),
+                  ),
+                ),
+                if (_error != null) ...<Widget>[
+                  const SizedBox(height: 12),
+                  Row(
+                    children: <Widget>[
+                      const Icon(Icons.error_outline_rounded, color: AppColors.red, size: 18),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          _error!,
+                          style: const TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: 12,
+                            color: AppColors.red,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 16),
+                PrimaryButton(
+                  label: 'دخول',
+                  loading: _busy,
+                  onPressed: _busy ? null : _submit,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            'المريض مش محتاج حساب: بيختار «أنا مريض» وبيبعت الطلب عادي.',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
     );
   }
 }

@@ -43,7 +43,7 @@ class _NurseShellState extends State<NurseShell> {
           NavigationDestination(
             icon: Icon(Icons.inbox_outlined),
             selectedIcon: Icon(Icons.inbox_rounded, color: AppColors.navy),
-            label: 'الطلبات',
+            label: 'المشرف',
           ),
           NavigationDestination(
             icon: Icon(Icons.account_balance_wallet_outlined),
