@@ -4,6 +4,7 @@ import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
 import '../nurse/requests_board_screen.dart';
 import '../staff/staff_account_screen.dart';
+import 'admin_dashboard_screen.dart';
 import 'nurses_screen.dart';
 
 /// شاشة المشرف: الطلبات في كل المحافظات + إدارة الممرضين.
@@ -48,10 +49,11 @@ class _AdminShellState extends State<AdminShell> {
             Expanded(
               child: IndexedStack(
                 index: _index,
-                children: const <Widget>[
-                  RequestsBoardScreen(adminMode: true, embedded: true),
-                  NursesScreen(),
-                  StaffAccountScreen(adminMode: true),
+                children: <Widget>[
+                  AdminDashboardScreen(onOpenNurses: () => setState(() => _index = 2)),
+                  const RequestsBoardScreen(adminMode: true, embedded: true),
+                  const NursesScreen(),
+                  const StaffAccountScreen(adminMode: true),
                 ],
               ),
             ),
@@ -63,6 +65,11 @@ class _AdminShellState extends State<AdminShell> {
         onDestinationSelected: (int index) => setState(() => _index = index),
         height: 66,
         destinations: const <NavigationDestination>[
+          NavigationDestination(
+            icon: Icon(Icons.dashboard_outlined),
+            selectedIcon: Icon(Icons.dashboard_rounded, color: AppColors.navy),
+            label: 'لوحة تحكم',
+          ),
           NavigationDestination(
             icon: Icon(Icons.inbox_outlined),
             selectedIcon: Icon(Icons.inbox_rounded, color: AppColors.navy),

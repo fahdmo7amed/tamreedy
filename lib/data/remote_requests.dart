@@ -284,6 +284,19 @@ class RemoteRequests {
     }
   }
 
+  /// لوحة تحكم المشرف: كل الأرقام في نداء واحد.
+  Future<Map<String, dynamic>?> adminDashboard() async {
+    try {
+      final dynamic res = await _db.rpc('admin_dashboard');
+      if (res is Map) {
+        return Map<String, dynamic>.from(res);
+      }
+      return null;
+    } catch (_) {
+      throw const BackendUnavailable('مش قادرين نجيب أرقام اللوحة. جرب تاني.');
+    }
+  }
+
   /// المشرف: تغيير حالة ممرض / حذف / حذف طلب / إعادة فتح / تعديل.
   Future<bool> setNurseStatus(String userId, String status) async {
     final dynamic ok = await _db.rpc('set_nurse_status',

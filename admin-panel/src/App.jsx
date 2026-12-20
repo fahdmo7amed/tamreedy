@@ -1,0 +1,315 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { supabase } from './supabase.js';
+import { kGovernorates, kMarkaz } from './data.js';
+
+const STATUS = { pending: 'مستني ممرض', accepted: 'اتاخد', completed: 'خلص', cancelled: 'ملغي' };
+
+function Login({ onDone }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    const { error: authError } = await supabase.auth.signInWithPassword({ email, password });
+    if (authError) {
+      setError('الإيميل أو كلمة السر غلط.');
+      setBusy(false);
+      return;
+    }
+    const { data: isAdmin } = await supabase.rpc('is_admin');
+    if (!isAdmin) {
+      await supabase.auth.signOut();
+      setError('مش مصرح. اللوحة دي للمشرف بس.');
+      setBusy(false);
+      return;
+    }
+    setBusy(false);
+    onDone();
+  }
+
+  return (
+    <div className="login-wrap">
+      <form className="card login" onSubmit={submit}>
+        <h1>لوحة المشرف</h1>
+        <p className="muted">دخول بحساب المشرف بس.</p>
+        <label>الإيميل</label>
+        <input dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" />
+        <label>كلمة السر</label>
+        <input dir="ltr" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+        {error && <div className="error">{error}</div>}
+        <button disabled={busy}>{busy ? 'بندخل…' : 'دخول'}</button>
+      </form>
+    </div>
+  );
+}
+
+function Stat({ label, value }) {
+  return (
+    <div className="stat">
+      <div className="stat-value">{value}</div>
+      <div className="stat-label">{label}</div>
+    </div>
+  );
+}
+
+function Dashboard({ data }) {
+  if (!data) return <p className="muted">بنحمّل…</p>;
+  const govs = data.by_governorate || [];
+  const max = govs.reduce((m, g) => Math.max(m, g.c), 1);
+  return (
+    <>
+      <div className="stats">
+        <Stat label="طلبات النهارده" value={data.today_total ?? 0} />
+        <Stat label="مفتوحة" value={data.open_pending ?? 0} />
+        <Stat label="شغالة" value={data.accepted ?? 0} />
+        <Stat label="مكتملة" value={data.completed ?? 0} />
+        <Stat label="متوسط التقييم" value={data.ratings_count ? `${data.avg_rating} من ٥` : '—'} />
+        <Stat label="ممرضين معتمدين" value={data.nurses_approved ?? 0} />
+        <Stat label="مستنيين موافقة" value={data.nurses_pending ?? 0} />
+      </div>
+      <h2>آخر الطلبات</h2>
+      <table>
+        <thead>
+          <tr><th>المريض</th><th>المكان</th><th>الخدمة</th><th>الحالة</th></tr>
+        </thead>
+        <tbody>
+          {(data.recent || []).map((r) => (
+            <tr key={r.id}>
+              <td>{r.patient_name || 'مريض'}</td>
+              <td>{r.governorate}{r.markaz ? ` · ${r.markaz}` : ''}</td>
+              <td>{r.service_type}</td>
+              <td>{STATUS[r.status] || r.status}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <h2>طلبات النهارده حسب المحافظة</h2>
+      {govs.length === 0 ? <p className="muted">مفيش طلبات النهارده.</p> : (
+        <div className="bars">
+          {govs.map((g) => (
+            <div className="bar-row" key={g.governorate}>
+              <span className="bar-label">{g.governorate}</span>
+              <span className="bar"><span style={{ width: `${(g.c / max) * 100}%` }} /></span>
+              <span className="bar-count">{g.c}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function Requests({ rows, onAction }) {
+  const [status, setStatus] = useState('');
+  const [gov, setGov] = useState('');
+  const [markaz, setMarkaz] = useState('');
+  const [day, setDay] = useState('');
+
+  const filtered = useMemo(() => rows.filter((r) => {
+    if (status && r.status !== status) return false;
+    if (gov && r.governorate !== gov) return false;
+    if (markaz && r.markaz !== markaz) return false;
+    if (day && !(r.created_at || '').startsWith(day)) return false;
+    return true;
+  }), [rows, status, gov, markaz, day]);
+
+  return (
+    <>
+      <div className="filters">
+        <select value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">كل الحالات</option>
+          {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+        <select value={gov} onChange={(e) => { setGov(e.target.value); setMarkaz(''); }}>
+          <option value="">كل المحافظات</option>
+          {kGovernorates.map((g) => <option key={g} value={g}>{g}</option>)}
+        </select>
+        <select value={markaz} onChange={(e) => setMarkaz(e.target.value)}>
+          <option value="">كل المراكز</option>
+          {(kMarkaz[gov] || []).map((m) => <option key={m} value={m}>{m}</option>)}
+        </select>
+        <input type="date" value={day} onChange={(e) => setDay(e.target.value)} />
+        <span className="muted">{filtered.length} طلب</span>
+      </div>
+      <table>
+        <thead>
+          <tr><th>المريض</th><th>التليفون</th><th>المكان</th><th>الخدمة</th><th>الحالة</th><th>التقييم</th><th>إجراءات</th></tr>
+        </thead>
+        <tbody>
+          {filtered.map((r) => (
+            <tr key={r.id}>
+              <td>{r.patient_name || 'مريض'}</td>
+              <td dir="ltr">{r.phone}</td>
+              <td>{r.governorate}{r.markaz ? ` · ${r.markaz}` : ''}</td>
+              <td>{r.service_type}</td>
+              <td>{STATUS[r.status] || r.status}</td>
+              <td>{r.rating ? `${r.rating}★` : '—'}</td>
+              <td className="actions">
+                <button onClick={() => onAction('edit', r)}>تعديل</button>
+                {r.status === 'completed' && <button onClick={() => onAction('reopen', r)}>رجّع</button>}
+                <button className="danger" onClick={() => onAction('delete', r)}>مسح</button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+function Nurses({ rows, stats, onAction }) {
+  return (
+    <table>
+      <thead>
+        <tr><th>الصورة</th><th>الاسم</th><th>التليفون</th><th>المكان</th><th>الحالة</th><th>التقييم</th><th>الكارنيه</th><th>إجراءات</th></tr>
+      </thead>
+      <tbody>
+        {rows.map((n) => {
+          const st = stats[n.user_id];
+          return (
+            <tr key={n.user_id}>
+              <td><Avatar path={n.avatar_path} /></td>
+              <td>{n.full_name || n.email}</td>
+              <td dir="ltr">{n.phone}</td>
+              <td>{n.governorate}{n.markaz ? ` · ${n.markaz}` : ''}</td>
+              <td>{n.status === 'approved' ? 'معتمد' : n.status === 'pending' ? 'منتظر' : n.status === 'suspended' ? 'موقوف' : 'مرفوض'}</td>
+              <td>{st && st[1] ? `${st[0]} من ٥ (${st[1]})` : '—'}</td>
+              <td className="docs">
+                <Doc path={n.id_card_path} label="كارنيه" />
+                <Doc path={n.national_id_path} label="بطاقة" />
+              </td>
+              <td className="actions">
+                {n.status !== 'approved' && <button onClick={() => onAction('approve', n)}>قبول</button>}
+                {n.status !== 'suspended' && <button onClick={() => onAction('suspend', n)}>إيقاف</button>}
+                <button onClick={() => onAction('edit', n)}>تعديل</button>
+                <button className="danger" onClick={() => onAction('delete', n)}>حذف</button>
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+function Avatar({ path }) {
+  const [url, setUrl] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    if (!path) return undefined;
+    supabase.storage.from('nurse-ids').createSignedUrl(path, 300).then(({ data }) => {
+      if (alive && data) setUrl(data.signedUrl);
+    });
+    return () => { alive = false; };
+  }, [path]);
+  return url ? <img className="avatar" src={url} alt="" /> : <span className="avatar empty">؟</span>;
+}
+
+function Doc({ path, label }) {
+  const [url, setUrl] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    if (!path) return undefined;
+    supabase.storage.from('nurse-ids').createSignedUrl(path, 300).then(({ data }) => {
+      if (alive && data) setUrl(data.signedUrl);
+    });
+    return () => { alive = false; };
+  }, [path]);
+  if (!path) return <span className="muted">مفيش</span>;
+  return url ? <a href={url} target="_blank" rel="noreferrer">{label}</a> : <span className="muted">…</span>;
+}
+
+export default function App() {
+  const [session, setSession] = useState(null);
+  const [tab, setTab] = useState('dashboard');
+  const [dash, setDash] = useState(null);
+  const [requests, setRequests] = useState([]);
+  const [nurses, setNurses] = useState([]);
+  const [stats, setStats] = useState({});
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  const load = useCallback(async () => {
+    setError('');
+    const { data: dashData, error: dashError } = await supabase.rpc('admin_dashboard');
+    if (dashError) { setError('مش قادرين نجيب الأرقام.'); return; }
+    setDash(dashData);
+    const { data: reqRows } = await supabase.from('requests').select('*').order('created_at', { ascending: false }).limit(200);
+    setRequests(reqRows || []);
+    const { data: nurseRows } = await supabase.from('profiles').select('*').eq('role', 'nurse').order('created_at', { ascending: false });
+    setNurses(nurseRows || []);
+    const { data: ratingRows } = await supabase.rpc('nurse_ratings');
+    const map = {};
+    (ratingRows || []).forEach((r) => { map[r.user_id] = [r.avg_rating, r.ratings_count]; });
+    setStats(map);
+  }, []);
+
+  useEffect(() => {
+    if (session) load();
+  }, [session, load]);
+
+  async function act(kind, row) {
+    setNotice('');
+    if (kind === 'approve' || kind === 'suspend') {
+      const status = kind === 'approve' ? 'approved' : 'suspended';
+      if (!confirm(kind === 'approve' ? 'تقبل الممرض؟' : 'توقف الممرض؟')) return;
+      await supabase.rpc('set_nurse_status', { p_user_id: row.user_id, p_status: status });
+    } else if (kind === 'delete' && row.user_id) {
+      if (!confirm('تحذف الممرض؟')) return;
+      await supabase.rpc('delete_nurse', { p_user_id: row.user_id });
+    } else if (kind === 'delete' && row.id) {
+      if (!confirm('تمسح الطلب؟')) return;
+      await supabase.rpc('delete_request', { p_id: row.id });
+    } else if (kind === 'reopen') {
+      if (!confirm('ترجع الطلب لحالة اتاخد؟')) return;
+      await supabase.rpc('reopen_request', { p_id: row.id });
+    } else if (kind === 'edit' && row.user_id) {
+      const full_name = prompt('الاسم', row.full_name || '');
+      if (full_name === null) return;
+      const phone = prompt('التليفون', row.phone || '');
+      if (phone === null) return;
+      await supabase.rpc('admin_update_nurse', { p_user_id: row.user_id, p_full_name: full_name, p_phone: phone });
+    } else if (kind === 'edit' && row.id) {
+      const address = prompt('العنوان', row.address || '');
+      if (address === null) return;
+      const status = prompt('الحالة (pending/accepted/completed/cancelled)', row.status);
+      if (status === null) return;
+      await supabase.rpc('admin_update_request', { p_id: row.id, p_address: address, p_status: status });
+    }
+    setNotice('اتحفظ');
+    load();
+  }
+
+  if (!session) return <Login onDone={() => {}} />;
+
+  return (
+    <div className="app">
+      <header>
+        <h1>تمريضي — لوحة المشرف</h1>
+        <nav>
+          <button className={tab === 'dashboard' ? 'on' : ''} onClick={() => setTab('dashboard')}>لوحة التحكم</button>
+          <button className={tab === 'requests' ? 'on' : ''} onClick={() => setTab('requests')}>الطلبات</button>
+          <button className={tab === 'nurses' ? 'on' : ''} onClick={() => setTab('nurses')}>الممرضين</button>
+          <button onClick={() => supabase.auth.signOut()}>خروج</button>
+        </nav>
+      </header>
+      {error && <div className="error">{error}</div>}
+      {notice && <div className="notice">{notice}</div>}
+      <main>
+        {tab === 'dashboard' && <Dashboard data={dash} />}
+        {tab === 'requests' && <Requests rows={requests} onAction={act} />}
+        {tab === 'nurses' && <Nurses rows={nurses} stats={stats} onAction={act} />}
+      </main>
+    </div>
+  );
+}
