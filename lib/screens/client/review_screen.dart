@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../data/catalog.dart';
 import '../../data/models.dart';
@@ -8,6 +9,7 @@ import '../../utils/format.dart';
 import '../../utils/location.dart';
 import '../../widgets/common.dart';
 import 'draft.dart';
+import 'map_pick_screen.dart';
 import 'service_pick_screen.dart';
 import 'tracking_screen.dart';
 
@@ -24,6 +26,20 @@ class ReviewScreen extends StatefulWidget {
 class _ReviewScreenState extends State<ReviewScreen> {
   final TextEditingController _notes = TextEditingController();
   bool _saving = false;
+  LatLng? _pin;
+
+  Future<void> _openMap() async {
+    final String governorate = widget.draft.governorate ?? '';
+    final LatLng? picked = await Navigator.of(context).push<LatLng>(
+      MaterialPageRoute<LatLng>(
+        builder: (BuildContext context) =>
+            MapPickScreen(governorate: governorate, initial: _pin),
+      ),
+    );
+    if (picked != null && mounted) {
+      setState(() => _pin = picked);
+    }
+  }
 
   @override
   void dispose() {
@@ -41,9 +57,15 @@ class _ReviewScreenState extends State<ReviewScreen> {
     }
 
     setState(() => _saving = true);
-    // بنحاول ناخد موقع المريض عشان الممرض يشوف المسافة. لو الإذن مرفوض،
-    // الطلب بيكمل عادي بالعنوان المكتوب.
-    final FixResult fix = await readFix();
+    // الموقع اللي المريض أكده على الخريطة هو اللي بيتحفظ. لو لسه ما حددش،
+    // بنحاول ناخد موقع الجهاز. لو الإذن مرفوض، الطلب بيكمل بالعنوان المكتوب.
+    LatLng? pin = _pin;
+    if (pin == null) {
+      final FixResult fix = await readFix();
+      if (fix.fix != null) {
+        pin = LatLng(fix.fix!.lat, fix.fix!.lng);
+      }
+    }
     if (!mounted) {
       return;
     }
@@ -55,8 +77,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
       day: day,
       slot: slot,
       notes: _notes.text.trim(),
-      lat: fix.fix?.lat,
-      lng: fix.fix?.lng,
+      lat: pin?.latitude,
+      lng: pin?.longitude,
     );
     if (!mounted) {
       return;
@@ -149,6 +171,39 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   label: 'المدة',
                   value: '${service?.minutes ?? 0} دقيقة',
                   icon: Icons.timer_outlined,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    const Icon(Icons.map_outlined, color: AppColors.goldDark, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'موقع الزيارة على الخريطة',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _pin == null
+                      ? 'لسه ما حددتش الموقع. حدده على الخريطة عشان الممرض يلاقي البيت بسرعة.'
+                      : 'الإحداثيات: ${_pin!.latitude.toStringAsFixed(5)}, ${_pin!.longitude.toStringAsFixed(5)}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 10),
+                SecondaryButton(
+                  label: _pin == null ? 'حدد موقعك على الخريطة' : 'تعديل الموقع',
+                  icon: Icons.edit_location_alt_outlined,
+                  onPressed: _saving ? null : _openMap,
                 ),
               ],
             ),
