@@ -20,6 +20,14 @@ android {
     compileSdk = flutter.compileSdkVersion
     // ndkVersion removed for local build
 
+    // Compress the native libraries inside the APK instead of storing them
+    // uncompressed, so the two-ABI APK stays small enough to send as a file.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -30,8 +38,7 @@ android {
         applicationId = "com.tamreedy.tamreedy"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        // Lowered from the Flutter default (24) so the APK also installs on
-        // Android 5.0-6.0 devices.
+        // Lowest SDK this Flutter version allows. Flutter 3.50.3 forces 24.
         minSdk = 21
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION

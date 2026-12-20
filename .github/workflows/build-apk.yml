@@ -17,19 +17,21 @@ jobs:
           flutter-version: '3.50.3'
           channel: stable
       - run: flutter pub get
+      # Build the 32+64-bit ARM APK first and copy it aside, so a later
+      # all-ABI build cannot leak its x86_64 libraries into this one.
+      - name: Build ARM 32+64-bit release APK
+        run: flutter build apk --release --target-platform android-arm,android-arm64
+      - name: Stage ARM APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/app-arm-arm64-release.apk
       - name: Build universal release APK (all ABIs)
         run: flutter build apk --release
-      - name: Build 32+64-bit ARM release APK
-        run: flutter build apk --release --target-platform android-arm,android-arm64
+      - name: Upload ARM 32+64-bit APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: tamreedy-apk-arm-arm64
+          path: build/app/outputs/flutter-apk/app-arm-arm64-release.apk
       - name: Upload universal APK
         uses: actions/upload-artifact@v4
         with:
           name: tamreedy-apk
           path: build/app/outputs/flutter-apk/app-release.apk
-      - name: Stage ARM APK for upload
-        run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/app-arm-universal-release.apk
-      - name: Upload ARM (32+64) APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: tamreedy-apk-arm-arm64
-          path: build/app/outputs/flutter-apk/app-arm-universal-release.apk
