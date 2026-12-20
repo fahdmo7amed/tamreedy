@@ -9,7 +9,6 @@ import '../../utils/format.dart';
 import '../../utils/location.dart';
 import '../../widgets/common.dart';
 import 'draft.dart';
-import 'map_pick_screen.dart';
 import 'service_pick_screen.dart';
 import 'tracking_screen.dart';
 
@@ -26,20 +25,6 @@ class ReviewScreen extends StatefulWidget {
 class _ReviewScreenState extends State<ReviewScreen> {
   final TextEditingController _notes = TextEditingController();
   bool _saving = false;
-  LatLng? _pin;
-
-  Future<void> _openMap() async {
-    final String governorate = widget.draft.governorate ?? '';
-    final LatLng? picked = await Navigator.of(context).push<LatLng>(
-      MaterialPageRoute<LatLng>(
-        builder: (BuildContext context) =>
-            MapPickScreen(governorate: governorate, initial: _pin),
-      ),
-    );
-    if (picked != null && mounted) {
-      setState(() => _pin = picked);
-    }
-  }
 
   @override
   void dispose() {
@@ -59,7 +44,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     setState(() => _saving = true);
     // الموقع اللي المريض أكده على الخريطة هو اللي بيتحفظ. لو لسه ما حددش،
     // بنحاول ناخد موقع الجهاز. لو الإذن مرفوض، الطلب بيكمل بالعنوان المكتوب.
-    LatLng? pin = _pin;
+    LatLng? pin = widget.draft.pin;
     if (pin == null) {
       final FixResult fix = await readFix();
       if (fix.fix != null) {
@@ -180,30 +165,22 @@ class _ReviewScreenState extends State<ReviewScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    const Icon(Icons.map_outlined, color: AppColors.goldDark, size: 20),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'موقع الزيارة على الخريطة',
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                    ),
-                  ],
+                InfoRow(
+                  label: 'الموقع على الخريطة',
+                  value: widget.draft.pin == null
+                      ? 'لم يتم تحديد الموقع'
+                      : '${widget.draft.pin!.latitude.toStringAsFixed(5)}, ${widget.draft.pin!.longitude.toStringAsFixed(5)}',
+                  icon: Icons.map_outlined,
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  _pin == null
-                      ? 'لسه ما حددتش الموقع. حدده على الخريطة عشان الممرض يلاقي البيت بسرعة.'
-                      : 'الإحداثيات: ${_pin!.latitude.toStringAsFixed(5)}, ${_pin!.longitude.toStringAsFixed(5)}',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 SecondaryButton(
-                  label: _pin == null ? 'حدد موقعك على الخريطة' : 'تعديل الموقع',
+                  label: 'تعديل',
                   icon: Icons.edit_location_alt_outlined,
-                  onPressed: _saving ? null : _openMap,
+                  onPressed: _saving
+                      ? null
+                      : () => Navigator.of(context).popUntil(
+                            (Route<dynamic> route) => route.settings.name == 'address-step',
+                          ),
                 ),
               ],
             ),

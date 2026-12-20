@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../data/catalog.dart';
 import '../../data/models.dart';
@@ -7,6 +8,7 @@ import '../../theme/app_colors.dart';
 import '../../widgets/pickers.dart';
 import 'draft.dart';
 import 'service_pick_screen.dart';
+import 'map_pick_screen.dart';
 import 'time_screen.dart';
 
 /// الخطوة ٢: المحافظة والعنوان.
@@ -37,6 +39,20 @@ class _AddressScreenState extends State<AddressScreen> {
   }
 
   bool get _valid => _governorate != null && _address.text.trim().length >= 5;
+
+  Future<void> _openMap() async {
+    final LatLng? picked = await Navigator.of(context).push<LatLng>(
+      MaterialPageRoute<LatLng>(
+        builder: (BuildContext context) => MapPickScreen(
+          governorate: _governorate ?? '',
+          initial: widget.draft.pin,
+        ),
+      ),
+    );
+    if (picked != null && mounted) {
+      setState(() => widget.draft.pin = picked);
+    }
+  }
 
   void _next() {
     widget.draft
@@ -105,6 +121,39 @@ class _AddressScreenState extends State<AddressScreen> {
             onChanged: (String value) => setState(() {}),
             decoration: const InputDecoration(
               hintText: 'اسم الشارع، رقم العمارة، الدور، علامة مميزة',
+            ),
+          ),
+          const SizedBox(height: 16),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    const Icon(Icons.map_outlined, color: AppColors.goldDark, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'موقع الزيارة على الخريطة',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  widget.draft.pin == null
+                      ? 'حدد البيت على الخريطة عشان الممرض يلاقيه بسرعة.'
+                      : 'الإحداثيات: ${widget.draft.pin!.latitude.toStringAsFixed(5)}, ${widget.draft.pin!.longitude.toStringAsFixed(5)}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 10),
+                SecondaryButton(
+                  label: widget.draft.pin == null ? 'حدد موقعك على الخريطة' : 'تعديل الموقع',
+                  icon: Icons.edit_location_alt_outlined,
+                  onPressed: _openMap,
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 16),
