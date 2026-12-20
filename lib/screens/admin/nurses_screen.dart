@@ -18,6 +18,7 @@ class _NursesScreenState extends State<NursesScreen> {
   bool _loading = true;
   String? _error;
   List<StaffProfile> _nurses = <StaffProfile>[];
+  Map<String, List<num>> _stats = <String, List<num>>{};
   String? _busyId;
 
   @override
@@ -35,12 +36,15 @@ class _NursesScreenState extends State<NursesScreen> {
       _error = null;
     });
     try {
-      final List<StaffProfile> list = await AppScope.read(context).remote.nurses();
+      final RemoteRequests remote = AppScope.read(context).remote;
+      final List<StaffProfile> list = await remote.nurses();
+      final Map<String, List<num>> stats = await remote.nurseRatingStats();
       if (!mounted) {
         return;
       }
       setState(() {
         _nurses = list;
+        _stats = stats;
         _loading = false;
       });
     } on BackendUnavailable catch (error) {
@@ -126,6 +130,7 @@ class _NursesScreenState extends State<NursesScreen> {
                   child: _NurseCard(
                     nurse: nurse,
                     busy: _busyId == nurse.userId,
+                    stats: _stats[nurse.userId],
                     onApprove: () => _setStatus(nurse, 'approved'),
                     onReject: () => _setStatus(nurse, 'rejected'),
                   ),
@@ -141,7 +146,11 @@ class _NursesScreenState extends State<NursesScreen> {
           else
             ...approved.map((StaffProfile nurse) => Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: _NurseCard(nurse: nurse, busy: false),
+                  child: _NurseCard(
+                    nurse: nurse,
+                    busy: false,
+                    stats: _stats[nurse.userId],
+                  ),
                 )),
           if (rejected.isNotEmpty) ...<Widget>[
             const SizedBox(height: 8),
@@ -151,6 +160,7 @@ class _NursesScreenState extends State<NursesScreen> {
                   child: _NurseCard(
                     nurse: nurse,
                     busy: _busyId == nurse.userId,
+                    stats: _stats[nurse.userId],
                     onApprove: () => _setStatus(nurse, 'approved'),
                   ),
                 )),
@@ -165,14 +175,68 @@ class _NurseCard extends StatelessWidget {
   const _NurseCard({
     required this.nurse,
     required this.busy,
+    this.stats,
     this.onApprove,
     this.onReject,
   });
 
   final StaffProfile nurse;
   final bool busy;
+  final List<num>? stats;
   final VoidCallback? onApprove;
   final VoidCallback? onReject;
+
+  Future<void> _showRatings(BuildContext context) async {
+    final RemoteRequests remote = AppScope.read(context).remote;
+    final List<Map<String, dynamic>> rows = await remote.nurseRecentRatings(nurse.userId);
+    if (!context.mounted) {
+      return;
+    }
+    showDialog<void>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: Text('تقييمات ${nurse.fullName.isEmpty ? nurse.email : nurse.fullName}'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: rows.isEmpty
+              ? const Text('مفيش تقييمات لسه.')
+              : ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: rows.length,
+                  separatorBuilder: (BuildContext context, int index) => const Divider(),
+                  itemBuilder: (BuildContext context, int index) {
+                    final Map<String, dynamic> row = rows[index];
+                    final String note = (row['rating_note'] ?? '').toString();
+                    return ListTile(
+                      dense: true,
+                      leading: Text(
+                        '${row['rating']}★',
+                        style: const TextStyle(
+                          fontFamily: 'Cairo',
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.goldDark,
+                        ),
+                      ),
+                      title: Text(
+                        '${row['service_type'] ?? ''} · ${row['governorate'] ?? ''}',
+                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 12),
+                      ),
+                      subtitle: note.isEmpty
+                          ? null
+                          : Text(note, style: const TextStyle(fontFamily: 'Cairo', fontSize: 11.5)),
+                    );
+                  },
+                ),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('تمام'),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -182,10 +246,48 @@ class _NurseCard extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
+              _NurseAvatar(nurse: nurse),
+              const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  nurse.fullName.isEmpty ? nurse.email : nurse.fullName,
-                  style: Theme.of(context).textTheme.titleMedium,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      nurse.fullName.isEmpty ? nurse.email : nurse.fullName,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    Row(
+                      children: <Widget>[
+                        const Icon(Icons.star_rounded, size: 15, color: AppColors.gold),
+                        const SizedBox(width: 3),
+                        Text(
+                          (stats == null || (stats![1] as num) == 0)
+                              ? 'لسه مفيش تقييم'
+                              : '${stats![0]} من ٥ · ${stats![1]} تقييم',
+                          style: const TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: 11,
+                            color: AppColors.muted,
+                          ),
+                        ),
+                        if (stats != null && (stats![1] as num) > 0) ...<Widget>[
+                          const SizedBox(width: 6),
+                          InkWell(
+                            onTap: () => _showRatings(context),
+                            child: const Text(
+                              'اعرض التقييمات',
+                              style: TextStyle(
+                                fontFamily: 'Cairo',
+                                fontSize: 11,
+                                color: AppColors.goldDark,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
                 ),
               ),
               Container(
@@ -365,6 +467,43 @@ class _DocTile extends StatelessWidget {
             },
           ),
       ],
+    );
+  }
+}
+
+
+/// صورة الممرض الدائرية في قايمة المشرف.
+class _NurseAvatar extends StatelessWidget {
+  const _NurseAvatar({required this.nurse});
+
+  final StaffProfile nurse;
+
+  @override
+  Widget build(BuildContext context) {
+    final String? clean =
+        (nurse.avatarPath == null || nurse.avatarPath!.isEmpty) ? null : nurse.avatarPath;
+    return Container(
+      width: 42,
+      height: 42,
+      decoration: const BoxDecoration(color: AppColors.goldSoft, shape: BoxShape.circle),
+      clipBehavior: Clip.antiAlias,
+      child: clean == null
+          ? const Icon(Icons.person_rounded, color: AppColors.goldDark, size: 22)
+          : FutureBuilder<String?>(
+              future: AppScope.read(context).remote.signedUrl(clean),
+              builder: (BuildContext context, AsyncSnapshot<String?> snapshot) {
+                final String? url = snapshot.data;
+                if (url == null) {
+                  return const Icon(Icons.person_rounded, color: AppColors.goldDark, size: 22);
+                }
+                return Image.network(
+                  url,
+                  fit: BoxFit.cover,
+                  errorBuilder: (BuildContext context, Object error, StackTrace? stack) =>
+                      const Icon(Icons.person_rounded, color: AppColors.goldDark, size: 22),
+                );
+              },
+            ),
     );
   }
 }

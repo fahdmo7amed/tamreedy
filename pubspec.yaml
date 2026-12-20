@@ -1,7 +1,7 @@
 name: tamreedy
 description: "تمريضي Tamreedy — تطبيق رعاية تمريضية منزلية. نسخة محلية بدون سيرفر."
 publish_to: 'none'
-version: 1.5.1+12
+version: 1.5.1+13
 
 environment:
   sdk: '>=3.5.0 <4.0.0'

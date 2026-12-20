@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../data/remote_requests.dart';
 import '../../state/app_state.dart';
@@ -6,13 +9,56 @@ import '../../theme/app_colors.dart';
 import '../../widgets/common.dart';
 import '../role_choice_screen.dart';
 
-/// «حسابي» للطاقم: بيانات الحساب اللي جاية من السيرفر + خروج.
-class StaffAccountScreen extends StatelessWidget {
+/// «حسابي» للطاقم: صورة شخصية، بيانات الحساب، متوسط التقييم، وخروج.
+class StaffAccountScreen extends StatefulWidget {
   const StaffAccountScreen({super.key, this.adminMode = false});
 
   final bool adminMode;
 
-  /// خروج: تأكيد، وبعدها مسح الجلسة والرجوع لاختيار الدور.
+  @override
+  State<StaffAccountScreen> createState() => _StaffAccountScreenState();
+}
+
+class _StaffAccountScreenState extends State<StaffAccountScreen> {
+  int _reload = 0;
+  bool _uploading = false;
+
+  Future<void> _changePhoto(StaffProfile profile) async {
+    final RemoteRequests remote = AppScope.read(context).remote;
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    try {
+      final XFile? file = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 800,
+        maxHeight: 800,
+        imageQuality: 80,
+      );
+      if (file == null) {
+        return;
+      }
+      final Uint8List bytes = await file.readAsBytes();
+      setState(() => _uploading = true);
+      final String path =
+          await remote.uploadNurseImage(userId: profile.userId, kind: 'avatar', bytes: bytes);
+      await remote.setMyIds(avatarPath: path);
+      if (mounted) {
+        setState(() {
+          _uploading = false;
+          _reload++;
+        });
+      }
+    } on BackendUnavailable catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
+      if (mounted) {
+        setState(() => _uploading = false);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _uploading = false);
+      }
+    }
+  }
+
   Future<void> _signOut(BuildContext context) async {
     final bool? sure = await showDialog<bool>(
       context: context,
@@ -51,12 +97,13 @@ class StaffAccountScreen extends StatelessWidget {
     final AppState state = AppScope.of(context);
     final RemoteRequests remote = state.remote;
     return ListView(
+      key: ValueKey<int>(_reload),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: <Widget>[
         Text('حسابي', style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 4),
         Text(
-          adminMode ? 'حساب المشرف' : 'حساب الممرض',
+          widget.adminMode ? 'حساب المشرف' : 'حساب الممرض',
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 16),
@@ -68,10 +115,38 @@ class StaffAccountScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
+                  if (!widget.adminMode) ...<Widget>[
+                    Row(
+                      children: <Widget>[
+                        _Avatar(path: profile?.avatarPath, remote: remote),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                profile?.fullName ?? '—',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              const SizedBox(height: 4),
+                              SecondaryButton(
+                                label: _uploading ? 'بنرفع…' : 'تغيير الصورة الشخصية',
+                                icon: Icons.photo_camera_outlined,
+                                onPressed: (_uploading || profile == null)
+                                    ? null
+                                    : () => _changePhoto(profile),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Divider(height: 24),
+                  ],
                   InfoRow(label: 'الاسم', value: profile?.fullName ?? '—'),
                   InfoRow(label: 'الإيميل', value: remote.session?.user.email ?? '—'),
                   InfoRow(label: 'التليفون', value: profile?.phone ?? '—'),
-                  if (!adminMode) InfoRow(label: 'المحافظة', value: profile?.governorate ?? '—'),
+                  if (!widget.adminMode) InfoRow(label: 'المحافظة', value: profile?.governorate ?? '—'),
                   InfoRow(
                     label: 'الحالة',
                     value: profile == null
@@ -87,6 +162,43 @@ class StaffAccountScreen extends StatelessWidget {
             );
           },
         ),
+        if (!widget.adminMode) ...<Widget>[
+          const SizedBox(height: 16),
+          FutureBuilder<Map<String, List<num>>>(
+            future: remote.nurseRatingStats(),
+            builder: (BuildContext context, AsyncSnapshot<Map<String, List<num>>> snapshot) {
+              final String me = remote.currentUserId ?? '';
+              final List<num>? stat = snapshot.data?[me];
+              final num avg = stat == null ? 0 : stat[0];
+              final num count = stat == null ? 0 : stat[1];
+              return AppCard(
+                child: Row(
+                  children: <Widget>[
+                    const Icon(Icons.star_rounded, color: AppColors.gold, size: 26),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            count == 0 ? 'لسه مفيش تقييمات' : '$avg من ٥',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          Text(
+                            count == 0
+                                ? 'أول ما مريض يقيّم زيارة، متوسطك هيظهر هنا.'
+                                : 'من $count تقييم',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
         const SizedBox(height: 16),
         SecondaryButton(
           label: 'خروج من الحساب',
@@ -95,6 +207,42 @@ class StaffAccountScreen extends StatelessWidget {
           onPressed: () => _signOut(context),
         ),
       ],
+    );
+  }
+}
+
+/// صورة الحساب الدائرية من المخزن الخاص بلينك موقّت.
+class _Avatar extends StatelessWidget {
+  const _Avatar({required this.path, required this.remote});
+
+  final String? path;
+  final RemoteRequests remote;
+
+  @override
+  Widget build(BuildContext context) {
+    final String? clean = (path == null || path!.isEmpty) ? null : path;
+    return Container(
+      width: 64,
+      height: 64,
+      decoration: const BoxDecoration(color: AppColors.goldSoft, shape: BoxShape.circle),
+      clipBehavior: Clip.antiAlias,
+      child: clean == null
+          ? const Icon(Icons.person_rounded, color: AppColors.goldDark, size: 32)
+          : FutureBuilder<String?>(
+              future: remote.signedUrl(clean),
+              builder: (BuildContext context, AsyncSnapshot<String?> snapshot) {
+                final String? url = snapshot.data;
+                if (url == null) {
+                  return const Icon(Icons.person_rounded, color: AppColors.goldDark, size: 32);
+                }
+                return Image.network(
+                  url,
+                  fit: BoxFit.cover,
+                  errorBuilder: (BuildContext context, Object error, StackTrace? stack) =>
+                      const Icon(Icons.person_rounded, color: AppColors.goldDark, size: 32),
+                );
+              },
+            ),
     );
   }
 }

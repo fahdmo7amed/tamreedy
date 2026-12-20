@@ -84,6 +84,25 @@ class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
     }
   }
 
+  Future<void> _complete(SharedRequest request) async {
+    final AppState state = AppScope.read(context);
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    setState(() => _busyId = request.id);
+    try {
+      final bool ok = await state.remote.completeRequest(request.id);
+      messenger.showSnackBar(
+        SnackBar(content: Text(ok ? 'تمت الزيارة. شكرًا.' : 'مش قادرين نسجلها. جرب تاني.')),
+      );
+      await _refresh();
+    } on BackendUnavailable catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
+    } finally {
+      if (mounted) {
+        setState(() => _busyId = null);
+      }
+    }
+  }
+
   Future<void> _claimPending(PendingItem item) async {
     final AppState state = AppScope.read(context);
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
@@ -414,10 +433,13 @@ class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
                                   request: request,
                                   admin: false,
                                   mine: true,
-                                  busy: false,
+                                  busy: _busyId == request.id,
                                   distance: _km(request),
                                   onClaim: () {},
                                   onMaps: () => _openMaps(request),
+                                  onComplete: request.status == 'accepted'
+                                      ? () => _complete(request)
+                                      : null,
                                 ),
                               )),
                         ],
@@ -591,6 +613,7 @@ class _RequestCard extends StatelessWidget {
     required this.distance,
     required this.onClaim,
     required this.onMaps,
+    this.onComplete,
   });
 
   final SharedRequest request;
@@ -600,6 +623,7 @@ class _RequestCard extends StatelessWidget {
   final double? distance;
   final VoidCallback onClaim;
   final VoidCallback onMaps;
+  final VoidCallback? onComplete;
 
   @override
   Widget build(BuildContext context) {
@@ -657,6 +681,14 @@ class _RequestCard extends StatelessWidget {
               icon: Icons.map_outlined,
               onPressed: onMaps,
             ),
+            if (onComplete != null) ...<Widget>[
+              const SizedBox(height: 8),
+              PrimaryButton(
+                label: 'تمت الزيارة',
+                loading: busy,
+                onPressed: busy ? null : onComplete,
+              ),
+            ],
           ],
         ],
       ),

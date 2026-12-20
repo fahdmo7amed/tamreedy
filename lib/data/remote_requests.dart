@@ -109,6 +109,7 @@ class StaffProfile {
     required this.createdAt,
     this.idCardPath,
     this.nationalIdPath,
+    this.avatarPath,
   });
 
   final String userId;
@@ -121,6 +122,7 @@ class StaffProfile {
   final DateTime createdAt;
   final String? idCardPath;
   final String? nationalIdPath;
+  final String? avatarPath;
 
   bool get hasIdCard => idCardPath != null && idCardPath!.isNotEmpty;
   bool get hasNationalId => nationalIdPath != null && nationalIdPath!.isNotEmpty;
@@ -142,6 +144,7 @@ class StaffProfile {
             DateTime.tryParse((row['created_at'] ?? '').toString())?.toLocal() ?? DateTime.now(),
         idCardPath: row['id_card_path']?.toString(),
         nationalIdPath: row['national_id_path']?.toString(),
+        avatarPath: row['avatar_path']?.toString(),
       );
 }
 
@@ -236,11 +239,16 @@ class RemoteRequests {
   }
 
   /// بيسجل مسار الصور على البروفايل من غير ما يقدر يغيّر حالته.
-  Future<void> setMyIds({String? idCardPath, String? nationalIdPath}) async {
+  Future<void> setMyIds({
+    String? idCardPath,
+    String? nationalIdPath,
+    String? avatarPath,
+  }) async {
     try {
       await _db.rpc('set_my_ids', params: <String, dynamic>{
         'p_id_card': idCardPath,
         'p_national_id': nationalIdPath,
+        'p_avatar': avatarPath,
       });
     } catch (_) {
       throw const BackendUnavailable('الحساب اتعمل بس الصور ما اتسجلتش. جرب ترفعها تاني.');
@@ -253,6 +261,75 @@ class RemoteRequests {
       return await _db.storage.from('nurse-ids').createSignedUrl(path, seconds);
     } catch (_) {
       return null;
+    }
+  }
+
+  /// الممرض (أو المشرف) بيعلّم إن الزيارة خلصت.
+  Future<bool> completeRequest(String id) async {
+    try {
+      final dynamic ok =
+          await _db.rpc('complete_request', params: <String, dynamic>{'p_id': id});
+      return ok == true;
+    } catch (_) {
+      throw const BackendUnavailable('مش قادرين نسجل إن الزيارة خلصت. جرب تاني.');
+    }
+  }
+
+  /// حالة الطلب وتقييمه — لجهاز المريض اللي معاه الـ id بس.
+  Future<Map<String, dynamic>?> requestStatus(String id) async {
+    try {
+      final dynamic rows =
+          await _db.rpc('request_status', params: <String, dynamic>{'p_id': id});
+      if (rows is List && rows.isNotEmpty) {
+        return Map<String, dynamic>.from(rows.first as Map);
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// تقييم الزيارة: مرة واحدة، وبعد ما تخلص.
+  Future<bool> rateRequest(String id, int rating, String? note) async {
+    try {
+      final dynamic ok = await _db.rpc('rate_request', params: <String, dynamic>{
+        'p_id': id,
+        'p_rating': rating,
+        'p_note': note,
+      });
+      return ok == true;
+    } catch (_) {
+      throw const BackendUnavailable('مش قادرين نحفظ التقييم. جرب تاني.');
+    }
+  }
+
+  /// متوسط التقييم لكل ممرض: user_id → [المتوسط, عدد التقييمات].
+  Future<Map<String, List<num>>> nurseRatingStats() async {
+    try {
+      final dynamic rows = await _db.rpc('nurse_ratings');
+      final Map<String, List<num>> out = <String, List<num>>{};
+      for (final dynamic row in (rows as List<dynamic>)) {
+        final Map<String, dynamic> m = Map<String, dynamic>.from(row as Map);
+        out[(m['user_id'] ?? '').toString()] = <num>[
+          (m['avg_rating'] as num?) ?? 0,
+          (m['ratings_count'] as num?) ?? 0,
+        ];
+      }
+      return out;
+    } catch (_) {
+      return <String, List<num>>{};
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> nurseRecentRatings(String userId) async {
+    try {
+      final dynamic rows = await _db
+          .rpc('nurse_recent_ratings', params: <String, dynamic>{'p_user_id': userId});
+      return (rows as List<dynamic>)
+          .map((dynamic r) => Map<String, dynamic>.from(r as Map))
+          .toList(growable: false);
+    } catch (_) {
+      return const <Map<String, dynamic>>[];
     }
   }
 

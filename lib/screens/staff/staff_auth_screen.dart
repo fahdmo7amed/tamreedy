@@ -33,8 +33,9 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
   String? _error;
   Uint8List? _idCardBytes;
   Uint8List? _nationalIdBytes;
+  Uint8List? _avatarBytes;
 
-  Future<void> _pickPhoto({required bool idCard}) async {
+  Future<void> _pickPhoto({String kind = 'id_card'}) async {
     try {
       final XFile? file = await ImagePicker().pickImage(
         source: ImageSource.gallery,
@@ -50,10 +51,15 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
         return;
       }
       setState(() {
-        if (idCard) {
-          _idCardBytes = bytes;
-        } else {
-          _nationalIdBytes = bytes;
+        switch (kind) {
+          case 'national_id':
+            _nationalIdBytes = bytes;
+            break;
+          case 'avatar':
+            _avatarBytes = bytes;
+            break;
+          default:
+            _idCardBytes = bytes;
         }
       });
     } catch (_) {
@@ -100,7 +106,8 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
         // الصور بترفع بعد ما الحساب يتعمل. لو فشلت، الحساب بيفضل موجود
         // والمشرف بيشوف إن مفيش صور.
         final String? uid = remote.currentUserId;
-        if (uid != null && (_idCardBytes != null || _nationalIdBytes != null)) {
+        if (uid != null &&
+            (_idCardBytes != null || _nationalIdBytes != null || _avatarBytes != null)) {
           try {
             final String? idPath = _idCardBytes == null
                 ? null
@@ -110,7 +117,15 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
                 ? null
                 : await remote.uploadNurseImage(
                     userId: uid, kind: 'national_id', bytes: _nationalIdBytes!);
-            await remote.setMyIds(idCardPath: idPath, nationalIdPath: natPath);
+            final String? avatarPath = _avatarBytes == null
+                ? null
+                : await remote.uploadNurseImage(
+                    userId: uid, kind: 'avatar', bytes: _avatarBytes!);
+            await remote.setMyIds(
+              idCardPath: idPath,
+              nationalIdPath: natPath,
+              avatarPath: avatarPath,
+            );
           } on BackendUnavailable {
             // الحساب اتعمل بالفعل؛ منعرضش خطأ قاتل.
           }
@@ -215,7 +230,7 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
                     ),
                     const SizedBox(height: 14),
                     const Text(
-                      'صور مطلوبة للموافقة: كارنيه التمريض وبطاقة الرقم القومي. مفيش موافقة من غيرهم.',
+                      'صور مطلوبة للموافقة: كارنيه التمريض وبطاقة الرقم القومي، وصورة شخصية عشان المشرف يعرفك. مفيش موافقة من غيرهم.',
                       style: TextStyle(
                         fontFamily: 'Cairo',
                         fontSize: 11.5,
@@ -227,13 +242,19 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
                     _PhotoSlot(
                       label: 'كارنيه التمريض',
                       bytes: _idCardBytes,
-                      onPick: _busy ? null : () => _pickPhoto(idCard: true),
+                      onPick: _busy ? null : () => _pickPhoto(kind: 'id_card'),
                     ),
                     const SizedBox(height: 8),
                     _PhotoSlot(
                       label: 'بطاقة الرقم القومي',
                       bytes: _nationalIdBytes,
-                      onPick: _busy ? null : () => _pickPhoto(idCard: false),
+                      onPick: _busy ? null : () => _pickPhoto(kind: 'national_id'),
+                    ),
+                    const SizedBox(height: 8),
+                    _PhotoSlot(
+                      label: 'صورة شخصية',
+                      bytes: _avatarBytes,
+                      onPick: _busy ? null : () => _pickPhoto(kind: 'avatar'),
                     ),
                   ],
                   if (_error != null) ...<Widget>[

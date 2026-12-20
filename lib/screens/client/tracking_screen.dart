@@ -21,6 +21,9 @@ class TrackingScreen extends StatefulWidget {
 
 class _TrackingScreenState extends State<TrackingScreen> {
   Timer? _timer;
+  Timer? _statusTimer;
+  bool _askedToRate = false;
+  bool _rated = false;
 
   @override
   void initState() {
@@ -31,11 +34,121 @@ class _TrackingScreenState extends State<TrackingScreen> {
         AppScope.read(context).refresh();
       }
     });
+    // حالة الطلب على السيرفر: أول ما الممرض يعلّم «تمت الزيارة» بنسأل المريض
+    // يقيّم. الاستدعاء ده شغال للجهاز اللي معاه رقم الطلب بس.
+    _statusTimer = Timer.periodic(const Duration(seconds: 15), (_) => _checkRating());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkRating());
+  }
+
+  Future<void> _checkRating() async {
+    if (!mounted || _askedToRate || _rated) {
+      return;
+    }
+    final Map<String, dynamic>? row =
+        await AppScope.read(context).remote.requestStatus(widget.requestId);
+    if (row == null || !mounted) {
+      return;
+    }
+    final String status = (row['status'] ?? '').toString();
+    final bool alreadyRated = row['rating'] != null;
+    if (alreadyRated) {
+      setState(() => _rated = true);
+      return;
+    }
+    if (status != 'completed' && status != 'done') {
+      return;
+    }
+    setState(() => _askedToRate = true);
+    await _showRatingSheet();
+  }
+
+  Future<void> _showRatingSheet() async {
+    int stars = 5;
+    final TextEditingController note = TextEditingController();
+    final bool? saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (BuildContext context) => Padding(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 20,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+        ),
+        child: StatefulBuilder(
+          builder: (BuildContext context, StateSetter setSheet) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text('الزيارة خلصت', style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 4),
+              Text(
+                'قيّم الممرض عشان نساعد غيرك.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: <Widget>[
+                  for (int i = 1; i <= 5; i++)
+                    IconButton(
+                      onPressed: () => setSheet(() => stars = i),
+                      icon: Icon(
+                        i <= stars ? Icons.star_rounded : Icons.star_border_rounded,
+                        color: AppColors.gold,
+                        size: 32,
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: note,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  hintText: 'ملاحظة قصيرة (اختياري)',
+                ),
+              ),
+              const SizedBox(height: 14),
+              PrimaryButton(
+                label: 'ابعت التقييم',
+                onPressed: () async {
+                  try {
+                    final bool ok = await AppScope.read(context)
+                        .remote
+                        .rateRequest(widget.requestId, stars, note.text.trim());
+                    if (context.mounted) {
+                      Navigator.of(context).pop(ok);
+                    }
+                  } catch (_) {
+                    if (context.mounted) {
+                      Navigator.of(context).pop(false);
+                    }
+                  }
+                },
+              ),
+              const SizedBox(height: 6),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text('مش دلوقتي'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    note.dispose();
+    if (!mounted) {
+      return;
+    }
+    if (saved == true) {
+      setState(() => _rated = true);
+    }
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _statusTimer?.cancel();
     super.dispose();
   }
 
