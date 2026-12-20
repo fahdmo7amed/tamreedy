@@ -42,16 +42,6 @@ class _AdminShellState extends State<AdminShell> {
                       ],
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'خروج',
-                    icon: const Icon(Icons.logout_rounded, color: AppColors.muted),
-                    onPressed: () async {
-                      await state.remote.signOut();
-                      if (context.mounted) {
-                        Navigator.of(context).popUntil((Route<dynamic> route) => route.isFirst);
-                      }
-                    },
-                  ),
                 ],
               ),
             ),
