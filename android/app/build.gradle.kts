@@ -6,6 +6,17 @@ plugins {
 
 android {
     namespace = "com.tamreedy.tamreedy"
+
+    // Sign with both the JAR (v1) and APK (v2) schemes so the APK parses on
+    // older Android versions as well as current ones. Release builds use the
+    // debug key, as the Flutter template does by default.
+    signingConfigs {
+        getByName("debug") {
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+        }
+    }
     compileSdk = flutter.compileSdkVersion
     // ndkVersion removed for local build
 
@@ -19,7 +30,9 @@ android {
         applicationId = "com.tamreedy.tamreedy"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        // Lowered from the Flutter default (24) so the APK also installs on
+        // Android 5.0-6.0 devices.
+        minSdk = 21
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
