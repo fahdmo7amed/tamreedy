@@ -259,3 +259,15 @@ ServiceItem serviceItemFromRow(Map<String, dynamic> row) {
 /// نوع الخدمة: nursing أو lab.
 String serviceKind(Map<String, dynamic> row) =>
     (row['kind'] ?? 'nursing').toString();
+
+/// قسم الخدمة: nursing_general / lab / elderly.
+String serviceSection(Map<String, dynamic> row) {
+  final String? section = row['section']?.toString();
+  if (section != null && section.isNotEmpty) {
+    return section;
+  }
+  if ((row['kind'] ?? '').toString() == 'lab') {
+    return 'lab';
+  }
+  return 'nursing_general';
+}

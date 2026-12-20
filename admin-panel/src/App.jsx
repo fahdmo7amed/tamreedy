@@ -248,7 +248,7 @@ function Accounts({ data, services, products, onAction }) {
           {services.map((s) => (
             <tr key={s.id}>
               <td>{s.name}</td>
-              <td>{s.kind === 'lab' ? 'تحليل' : 'تمريض'}</td>
+              <td>{s.section === 'lab' ? 'تحليل' : s.section === 'elderly' ? 'كبار السن' : 'تمريض عام'}</td>
               <td>{s.price}</td>
               <td>{s.nurse_share_type === 'fixed' ? `${s.nurse_share_value} جنيه` : `${s.nurse_share_value}%`}</td>
               <td>{s.active ? 'أيوه' : 'لأ'}</td>
@@ -396,8 +396,8 @@ export default function App() {
       const share = prompt('نصيب الممرض (% أو مبلغ)', row.nurse_share_value ?? 0);
       if (share === null) return;
       const active = confirm('متاحة للحجز؟ اضغط موافق لو أيوه');
-      const svcKind = prompt('النوع: nursing أو lab', row.kind || 'nursing');
-      if (svcKind === null) return;
+      const svcSection = prompt('القسم: nursing_general أو lab أو elderly', row.section || 'nursing_general');
+      if (svcSection === null) return;
       await supabase.rpc('admin_upsert_service', {
         p_id: row.id,
         p_name: row.name,
@@ -405,7 +405,8 @@ export default function App() {
         p_share_type: row.nurse_share_type || 'percent',
         p_share_value: Number(share) || 0,
         p_active: active,
-        p_kind: svcKind === 'lab' ? 'lab' : 'nursing',
+        p_kind: svcSection === 'lab' ? 'lab' : 'nursing',
+        p_section: svcSection,
       });
       load();
       return;

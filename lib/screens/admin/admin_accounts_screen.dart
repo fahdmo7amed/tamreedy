@@ -84,6 +84,7 @@ class _AdminAccountsScreenState extends State<AdminAccountsScreen> {
         TextEditingController(text: (service?['nurse_share_value'] ?? 0).toString());
     String type = (service?['nurse_share_type'] ?? 'percent').toString();
     String kind = (service?['kind'] ?? 'nursing').toString();
+    String section = (service?['section'] ?? (kind == 'lab' ? 'lab' : 'nursing_general')).toString();
     bool active = (service?['active'] as bool?) ?? true;
     final RemoteRequests remote = AppScope.read(context).remote;
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
@@ -97,14 +98,18 @@ class _AdminAccountsScreenState extends State<AdminAccountsScreen> {
             children: <Widget>[
               TextField(controller: name, decoration: const InputDecoration(labelText: 'اسم الخدمة')),
               DropdownButtonFormField<String>(
-                value: kind,
+                value: section,
                 isExpanded: true,
-                decoration: const InputDecoration(labelText: 'النوع'),
+                decoration: const InputDecoration(labelText: 'القسم'),
                 items: const <DropdownMenuItem<String>>[
-                  DropdownMenuItem<String>(value: 'nursing', child: Text('تمريض منزلي')),
-                  DropdownMenuItem<String>(value: 'lab', child: Text('تحليل معملي')),
+                  DropdownMenuItem<String>(value: 'nursing_general', child: Text('تمريض عام')),
+                  DropdownMenuItem<String>(value: 'lab', child: Text('تحاليل منزلية')),
+                  DropdownMenuItem<String>(value: 'elderly', child: Text('رعاية كبار السن')),
                 ],
-                onChanged: (String? value) => kind = value ?? kind,
+                onChanged: (String? value) {
+                  section = value ?? section;
+                  kind = section == 'lab' ? 'lab' : 'nursing';
+                },
               ),
               TextField(
                 controller: price,
@@ -158,6 +163,7 @@ class _AdminAccountsScreenState extends State<AdminAccountsScreen> {
         shareValue: double.tryParse(share.text.trim()) ?? 0,
         active: active,
         kind: kind,
+        section: section,
       );
       await _load();
     } on BackendUnavailable catch (error) {
@@ -168,7 +174,8 @@ class _AdminAccountsScreenState extends State<AdminAccountsScreen> {
   /// صفوف خدمات قسم واحد (تمريض أو تحاليل) بترويسة.
   List<Widget> _serviceRows(String kind, String title) {
     final List<Map<String, dynamic>> rows = _services
-        .where((Map<String, dynamic> s) => (s['kind'] ?? 'nursing').toString() == kind)
+        .where((Map<String, dynamic> s) =>
+            (s['section'] ?? (s['kind'] == 'lab' ? 'lab' : 'nursing_general')).toString() == kind)
         .toList(growable: false);
     if (rows.isEmpty) {
       return const <Widget>[];
@@ -274,7 +281,8 @@ class _AdminAccountsScreenState extends State<AdminAccountsScreen> {
           ),
           const SizedBox(height: 12),
           SectionTitle(title: 'أسعار الخدمات'),
-          ..._serviceRows('nursing', 'تمريض منزلي'),
+          ..._serviceRows('nursing_general', 'تمريض عام'),
+          ..._serviceRows('elderly', 'رعاية كبار السن'),
           ..._serviceRows('lab', 'تحاليل منزلية'),
           TextButton.icon(
             onPressed: () => _editService(<String, dynamic>{'kind': 'nursing'}),

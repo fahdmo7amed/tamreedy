@@ -12,10 +12,18 @@ import 'draft.dart';
 
 /// الخطوة ١: اختيار الخدمة.
 class ServicePickScreen extends StatefulWidget {
-  const ServicePickScreen({super.key, this.initialServiceId, this.initialSection = 'nursing'});
+  const ServicePickScreen({
+    super.key,
+    this.initialServiceId,
+    this.initialSection = 'nursing_general',
+    this.initialProduct,
+  });
 
   final String? initialServiceId;
   final String initialSection;
+
+  /// بند جاي من كتالوج الأدوية: بيتضاف للمسودة وبيبدأ الطلب بيه.
+  final Map<String, dynamic>? initialProduct;
 
   @override
   State<ServicePickScreen> createState() => _ServicePickScreenState();
@@ -27,7 +35,7 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
   final TextEditingController _search = TextEditingController();
   String _category = 'الكل';
   List<ServiceItem> _remoteServices = const <ServiceItem>[];
-  final Map<String, String> _kinds = <String, String>{};
+  final Map<String, String> _sections = <String, String>{};
   late String _section = widget.initialSection;
   bool _loading = true;
   bool _failed = false;
@@ -51,7 +59,7 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
       if (name.isEmpty) {
         continue;
       }
-      _kinds[(r['id'] ?? name).toString()] = serviceKind(r);
+      _sections[(r['id'] ?? name).toString()] = serviceSection(r);
       mapped.add(serviceItemFromRow(r));
     }
     setState(() {
@@ -76,11 +84,11 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
   }
 
   String _kindOf(ServiceItem s) {
-    final String? remote = _kinds[s.id];
+    final String? remote = _sections[s.id];
     if (remote != null) {
       return remote;
     }
-    return s.category == 'تمريض' ? 'nursing' : 'lab';
+    return s.category == 'تمريض' ? 'nursing_general' : 'lab';
   }
 
   /// خدمات القسم الحالي بس (تمريض أو تحاليل).
@@ -112,6 +120,15 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
   void initState() {
     super.initState();
     _selected = widget.initialServiceId;
+    final Map<String, dynamic>? product = widget.initialProduct;
+    if (product != null) {
+      _draft.items.add(DraftItem(
+        productId: product['product_id']?.toString(),
+        name: (product['name'] ?? '').toString(),
+        unitPrice: ((product['unit_price'] as num?) ?? 0).toDouble(),
+        quantity: ((product['quantity'] as num?) ?? 1).toInt(),
+      ));
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadServices());
     if (_selected != null) {
       _draft.service = serviceById(_selected!);
@@ -141,8 +158,9 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
                 Row(
                   children: <Widget>[
                     for (final List<String> sec in const <List<String>>[
-                      <String>['nursing', 'تمريض منزلي'],
-                      <String>['lab', 'تحاليل منزلية'],
+                      <String>['nursing_general', 'تمريض عام'],
+                      <String>['lab', 'تحاليل'],
+                      <String>['elderly', 'كبار السن'],
                     ])
                       Expanded(
                         child: Padding(
@@ -184,7 +202,7 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
                   decoration: InputDecoration(
                     hintText: _section == 'lab'
                         ? 'دوّر بالاسم — مثلاً CBC أو فيتامين د'
-                        : 'دوّر بالاسم — مثلاً حقن أو غيار',
+                        : 'دوّر بالاسم — مثلاً حقن أو رعاية مسنين',
                     prefixIcon: const Icon(Icons.search_rounded, size: 20),
                   ),
                 ),
