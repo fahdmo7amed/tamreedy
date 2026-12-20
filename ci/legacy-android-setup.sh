@@ -52,8 +52,13 @@ android {
         versionName = flutter.versionName
     }
 
+    // Real release key, supplied by the CI secrets. Never the Android debug key.
     signingConfigs {
-        getByName("debug") {
+        create("release") {
+            storeFile = file(System.getenv("KEYSTORE_PATH") ?: "release.jks")
+            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
             enableV1Signing = true
             enableV2Signing = true
             enableV3Signing = true
@@ -62,10 +67,11 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
+    // Compressed native libraries, which also sets extractNativeLibs=true.
     packaging {
         jniLibs {
             useLegacyPackaging = true
