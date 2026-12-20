@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 /// نموذج الخدمة في الواجهة. مفيش أي خدمة أو سعر مكتوب في الكود:
 /// كل حاجة بتيجي من جدول services في قاعدة البيانات.
+
+/// خدمة في الكتالوج (اسم وسعر من الداتابيز).
 class ServiceItem {
   const ServiceItem({
     required this.id,
@@ -22,7 +24,7 @@ class ServiceItem {
   final String category;
 }
 
-/// أيقونة الخدمة حسب قسمها (مفيش قوايم أسماء ولا أسعار في التطبيق).
+/// أيقونة الخدمة حسب قسمها.
 IconData iconForSection(String section) => switch (section) {
       'lab' => Icons.science_outlined,
       'elderly' => Icons.elderly_outlined,
@@ -36,6 +38,22 @@ String descriptionForSection(String section) => switch (section) {
       _ => 'خدمة تمريض منزلي',
     };
 
+/// قسم الخدمة: nursing_general / lab / elderly.
+String serviceSection(Map<String, dynamic> row) {
+  final String? section = row['section']?.toString();
+  if (section != null && section.isNotEmpty) {
+    return section;
+  }
+  if ((row['kind'] ?? '').toString() == 'lab') {
+    return 'lab';
+  }
+  return 'nursing_general';
+}
+
+/// نوع الخدمة: nursing أو lab.
+String serviceKind(Map<String, dynamic> row) =>
+    (row['kind'] ?? 'nursing').toString();
+
 /// تحويل صف من جدول services لخدمة في الواجهة (السعر دايمًا من الداتابيز).
 ServiceItem serviceItemFromRow(Map<String, dynamic> row) {
   final String section = serviceSection(row);
@@ -48,22 +66,6 @@ ServiceItem serviceItemFromRow(Map<String, dynamic> row) {
     icon: iconForSection(section),
     category: (row['category'] ?? 'خدمات').toString(),
   );
-}
-
-/// نوع الخدمة: nursing أو lab.
-String serviceKind(Map<String, dynamic> row) =>
-    (row['kind'] ?? 'nursing').toString();
-
-/// قسم الخدمة: nursing_general / lab / elderly.
-String serviceSection(Map<String, dynamic> row) {
-  final String? section = row['section']?.toString();
-  if (section != null && section.isNotEmpty) {
-    return section;
-  }
-  if ((row['kind'] ?? '').toString() == 'lab') {
-    return 'lab';
-  }
-  return 'nursing_general';
 }
 
 const List<String> kGovernorates = <String>[
@@ -187,75 +189,3 @@ const Map<String, List<String>> kMarkazByGovernorate = <String, List<String>>{
 };
 
 /// تحاليل معملية: الأسعار صفر لحد ما المشرف يسعرها.
-const List<ServiceItem> kLabTests = <ServiceItem>[
-  // صورة دم وكيمياء
-  ServiceItem(id: 'lab-cbc', name: 'صورة دم كاملة (CBC)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
-  ServiceItem(id: 'lab-fbs', name: 'سكر صائم (FBS)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
-  ServiceItem(id: 'lab-rbs', name: 'سكر عشوائي (RBS)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
-  ServiceItem(id: 'lab-hba1c', name: 'سكر تراكمي (HbA1c)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
-  ServiceItem(id: 'lab-lft', name: 'وظائف كبد (LFT)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
-  ServiceItem(id: 'lab-kft', name: 'وظائف كلى (KFT)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
-  ServiceItem(id: 'lab-lipid', name: 'دهون كاملة (Lipid profile)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
-  ServiceItem(id: 'lab-iron', name: 'حديد (Serum iron)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
-  ServiceItem(id: 'lab-ferritin', name: 'فيريتين (Ferritin)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
-  ServiceItem(id: 'lab-vitd', name: 'فيتامين د (Vit D)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
-  ServiceItem(id: 'lab-vitb12', name: 'فيتامين ب١٢ (B12)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
-  ServiceItem(id: 'lab-uric', name: 'حمض يوريك (Uric acid)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
-  ServiceItem(id: 'lab-ca', name: 'كالسيوم (Calcium)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
-  ServiceItem(id: 'lab-na-k', name: 'صوديوم وبوتاسيوم (Na/K)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
-  ServiceItem(id: 'lab-crp', name: 'بروتين سي التفاعلي (CRP)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
-  ServiceItem(id: 'lab-esr', name: 'سرعة ترسيب (ESR)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
-  // هرمونات
-  ServiceItem(id: 'lab-tsh', name: 'هرمون الغدة الدرقية (TSH)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'هرمونات'),
-  ServiceItem(id: 'lab-t3', name: 'ثلاثي يودوثيرونين (T3)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'هرمونات'),
-  ServiceItem(id: 'lab-t4', name: 'ثيروكسين (T4)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'هرمونات'),
-  ServiceItem(id: 'lab-hcg', name: 'هرمون الحمل (HCG)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'هرمونات'),
-  ServiceItem(id: 'lab-lh', name: 'هرمون LH', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'هرمونات'),
-  ServiceItem(id: 'lab-fsh', name: 'هرمون FSH', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'هرمونات'),
-  ServiceItem(id: 'lab-prolactin', name: 'برولاكتين (Prolactin)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'هرمونات'),
-  ServiceItem(id: 'lab-testosterone', name: 'تستوستيرون (Testosterone)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'هرمونات'),
-  ServiceItem(id: 'lab-cortisol', name: 'كورتيزول (Cortisol)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'هرمونات'),
-  // مناعة وأجسام مضادة
-  ServiceItem(id: 'lab-ana', name: 'أجسام مضادة للنواة (ANA)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'مناعة وأجسام مضادة'),
-  ServiceItem(id: 'lab-rf', name: 'عامل الروماتويد (RF)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'مناعة وأجسام مضادة'),
-  ServiceItem(id: 'lab-hbsag', name: 'فيروس بي (HBsAg)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'مناعة وأجسام مضادة'),
-  ServiceItem(id: 'lab-hcv', name: 'فيروس سي (HCV Ab)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'مناعة وأجسام مضادة'),
-  // أورام
-  ServiceItem(id: 'lab-afp', name: 'دلالة أورام كبد (AFP)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'دلالات أورام'),
-  ServiceItem(id: 'lab-cea', name: 'دلالة أورام قولون (CEA)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'دلالات أورام'),
-  ServiceItem(id: 'lab-ca125', name: 'دلالة أورام مبيض (CA 125)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'دلالات أورام'),
-  ServiceItem(id: 'lab-psa', name: 'دلالة أورام بروستاتا (PSA)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'دلالات أورام'),
-  // بول وبراز
-  ServiceItem(id: 'lab-urine', name: 'تحليل بول كامل', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'بول وبراز'),
-  ServiceItem(id: 'lab-stool', name: 'تحليل براز', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'بول وبراز'),
-  // ميكروبيولوجي
-  ServiceItem(id: 'lab-urine-culture', name: 'مزرعة بول', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'ميكروبيولوجي ومزارع'),
-  ServiceItem(id: 'lab-swab', name: 'مزرعة مسحة', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'ميكروبيولوجي ومزارع'),
-  // أنسجة
-  ServiceItem(id: 'lab-biopsy', name: 'فحص أنسجة (Biopsy)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'أنسجة'),
-];
-
-/// كل الخدمات اللي المريض بيختار منها.
-List<ServiceItem> get kAllServices => <ServiceItem>[...kServices, ...kLabTests];
-
-/// تحويل صف من جدول services لخدمة في الواجهة (السعر دايمًا من الداتابيز).
-ServiceItem serviceItemFromRow(Map<String, dynamic> row) {
-  final String name = (row['name'] ?? '').toString();
-  final ServiceItem? local = kAllServices
-      .where((ServiceItem s) => s.name == name)
-      .cast<ServiceItem?>()
-      .firstWhere((ServiceItem? s) => true, orElse: () => null);
-  return ServiceItem(
-    id: (row['id'] ?? name).toString(),
-    name: name,
-    description: local?.description ?? 'خدمة',
-    price: ((row['price'] as num?) ?? 0).round(),
-    minutes: local?.minutes ?? 0,
-    icon: local?.icon ?? Icons.medical_services_outlined,
-    category: (row['category'] ?? local?.category ?? 'خدمات').toString(),
-  );
-}
-
-/// نوع الخدمة: nursing أو lab.
-String serviceKind(Map<String, dynamic> row) =>
-    (row['kind'] ?? 'nursing').toString();
