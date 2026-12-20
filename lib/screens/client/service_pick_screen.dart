@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/catalog.dart';
+import '../../data/models.dart';
 import '../../data/remote_requests.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
