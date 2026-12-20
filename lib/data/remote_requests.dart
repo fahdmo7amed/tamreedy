@@ -12,6 +12,7 @@ class PendingItem {
   const PendingItem({
     required this.id,
     required this.governorate,
+    required this.markaz,
     required this.service,
     required this.createdAt,
     required this.hasLocation,
@@ -20,6 +21,7 @@ class PendingItem {
 
   final String id;
   final String governorate;
+  final String? markaz;
   final String service;
   final DateTime createdAt;
   final bool hasLocation;
@@ -29,6 +31,7 @@ class PendingItem {
     return PendingItem(
       id: (row['id'] ?? '').toString(),
       governorate: (row['governorate'] ?? '').toString(),
+      markaz: row['markaz']?.toString(),
       service: (row['service_type'] ?? '').toString(),
       createdAt:
           DateTime.tryParse((row['created_at'] ?? '').toString())?.toLocal() ?? DateTime.now(),
@@ -52,6 +55,8 @@ class SharedRequest {
     required this.governorate,
     required this.nurseId,
     required this.acceptedAt,
+    this.markaz,
+    this.updatedAt,
     this.lat,
     this.lng,
   });
@@ -66,8 +71,12 @@ class SharedRequest {
   final String? nurseName;
   final DateTime createdAt;
   final String governorate;
+  final String? markaz;
+  final DateTime? updatedAt;
   final String? nurseId;
   final DateTime? acceptedAt;
+
+  bool get isEdited => updatedAt != null;
   final double? lat;
   final double? lng;
 
@@ -88,6 +97,8 @@ class SharedRequest {
       createdAt:
           DateTime.tryParse((row['created_at'] ?? '').toString())?.toLocal() ?? DateTime.now(),
       governorate: (row['governorate'] ?? '').toString(),
+      markaz: row['markaz']?.toString(),
+      updatedAt: DateTime.tryParse((row['updated_at'] ?? '').toString())?.toLocal(),
       nurseId: row['nurse_id']?.toString(),
       acceptedAt: DateTime.tryParse((row['accepted_at'] ?? '').toString())?.toLocal(),
       lat: (row['lat'] as num?)?.toDouble(),
@@ -107,6 +118,7 @@ class StaffProfile {
     required this.phone,
     required this.governorate,
     required this.createdAt,
+    this.markaz,
     this.idCardPath,
     this.nationalIdPath,
     this.avatarPath,
@@ -119,6 +131,7 @@ class StaffProfile {
   final String fullName;
   final String phone;
   final String governorate;
+  final String? markaz;
   final DateTime createdAt;
   final String? idCardPath;
   final String? nationalIdPath;
@@ -142,6 +155,7 @@ class StaffProfile {
         governorate: (row['governorate'] ?? '').toString(),
         createdAt:
             DateTime.tryParse((row['created_at'] ?? '').toString())?.toLocal() ?? DateTime.now(),
+        markaz: row['markaz']?.toString(),
         idCardPath: row['id_card_path']?.toString(),
         nationalIdPath: row['national_id_path']?.toString(),
         avatarPath: row['avatar_path']?.toString(),
@@ -264,6 +278,116 @@ class RemoteRequests {
     }
   }
 
+  /// المشرف: تغيير حالة ممرض / حذف / حذف طلب / إعادة فتح / تعديل.
+  Future<bool> setNurseStatus(String userId, String status) async {
+    final dynamic ok = await _db.rpc('set_nurse_status',
+        params: <String, dynamic>{'p_user_id': userId, 'p_status': status});
+    return ok == true;
+  }
+
+  Future<bool> deleteNurse(String userId) async {
+    final dynamic ok = await _db
+        .rpc('delete_nurse', params: <String, dynamic>{'p_user_id': userId});
+    return ok == true;
+  }
+
+  Future<bool> deleteRequest(String id) async {
+    final dynamic ok =
+        await _db.rpc('delete_request', params: <String, dynamic>{'p_id': id});
+    return ok == true;
+  }
+
+  Future<bool> reopenRequest(String id) async {
+    final dynamic ok =
+        await _db.rpc('reopen_request', params: <String, dynamic>{'p_id': id});
+    return ok == true;
+  }
+
+  Future<bool> adminUpdateRequest({
+    required String id,
+    String? patientName,
+    String? phone,
+    String? address,
+    String? governorate,
+    String? markaz,
+    String? serviceType,
+    String? notes,
+    double? lat,
+    double? lng,
+    String? status,
+  }) async {
+    final dynamic ok = await _db.rpc('admin_update_request', params: <String, dynamic>{
+      'p_id': id,
+      'p_patient_name': patientName,
+      'p_phone': phone,
+      'p_address': address,
+      'p_governorate': governorate,
+      'p_markaz': markaz,
+      'p_service_type': serviceType,
+      'p_notes': notes,
+      'p_lat': lat,
+      'p_lng': lng,
+      'p_status': status,
+    });
+    return ok == true;
+  }
+
+  Future<bool> adminUpdateNurse({
+    required String userId,
+    String? fullName,
+    String? phone,
+    String? governorate,
+    String? markaz,
+    String? status,
+  }) async {
+    final dynamic ok = await _db.rpc('admin_update_nurse', params: <String, dynamic>{
+      'p_user_id': userId,
+      'p_full_name': fullName,
+      'p_phone': phone,
+      'p_governorate': governorate,
+      'p_markaz': markaz,
+      'p_status': status,
+    });
+    return ok == true;
+  }
+
+  Future<bool> updateMyProfile({
+    String? fullName,
+    String? phone,
+    String? governorate,
+    String? markaz,
+  }) async {
+    try {
+      final dynamic ok = await _db.rpc('update_my_profile', params: <String, dynamic>{
+        'p_full_name': fullName,
+        'p_phone': phone,
+        'p_governorate': governorate,
+        'p_markaz': markaz,
+      });
+      return ok == true;
+    } catch (_) {
+      throw const BackendUnavailable('مش قادرين نحفظ بياناتك. جرب تاني.');
+    }
+  }
+
+  /// تغيير كلمة السر: بنتأكد من القديمة بالدخول بيها الأول، وبعدها بنحدّثها.
+  Future<bool> changePassword({required String oldPassword, required String newPassword}) async {
+    final Session? active = session;
+    final String? email = active?.user.email;
+    if (email == null) {
+      throw const BackendUnavailable('سجّل دخول الأول.');
+    }
+    try {
+      await _db.auth.signInWithPassword(email: email, password: oldPassword);
+      await _db.auth.updateUser(UserAttributes(password: newPassword));
+      return true;
+    } on AuthException catch (error) {
+      throw BackendUnavailable(_authMessage(error.message));
+    } catch (_) {
+      throw const BackendUnavailable('مش قادرين نغير كلمة السر. جرب تاني.');
+    }
+  }
+
   /// الممرض (أو المشرف) بيعلّم إن الزيارة خلصت.
   Future<bool> completeRequest(String id) async {
     try {
@@ -339,6 +463,7 @@ class RemoteRequests {
     required String fullName,
     required String phone,
     required String governorate,
+    String? markaz,
   }) async {
     if (!_ready) {
       throw const BackendUnavailable(_notConfiguredMessage);
@@ -358,6 +483,7 @@ class RemoteRequests {
         'full_name': fullName.trim(),
         'phone': phone.trim(),
         'governorate': governorate,
+        if (markaz != null && markaz.isNotEmpty) 'markaz': markaz,
       });
     } on AuthException catch (error) {
       throw BackendUnavailable(_authMessage(error.message));
@@ -461,7 +587,11 @@ class RemoteRequests {
 
   /// قايمة الطلبات المتاحة للممرض: من غير اسم ولا تليفون ولا عنوان ولا إحداثيات.
   /// المسافة بترجع محسوبة من السيرفر.
-  Future<List<PendingItem>> pendingForNurse({double? lat, double? lng}) async {
+  Future<List<PendingItem>> pendingForNurse({
+    double? lat,
+    double? lng,
+    bool wide = false,
+  }) async {
     if (!_ready) {
       throw const BackendUnavailable(_notConfiguredMessage);
     }
@@ -471,7 +601,7 @@ class RemoteRequests {
     try {
       final dynamic rows = await _db.rpc(
         'nurse_pending',
-        params: <String, dynamic>{'p_lat': lat, 'p_lng': lng},
+        params: <String, dynamic>{'p_lat': lat, 'p_lng': lng, 'p_wide': wide},
       );
       return (rows as List<dynamic>)
           .map((dynamic row) => PendingItem.fromRow(Map<String, dynamic>.from(row as Map)))
@@ -518,6 +648,7 @@ class RemoteRequests {
     required String service,
     required String notes,
     required String governorate,
+    String? markaz,
     double? lat,
     double? lng,
   }) async {
@@ -533,6 +664,7 @@ class RemoteRequests {
         'notes': notes,
         'status': 'pending',
         'governorate': governorate,
+        if (markaz != null && markaz.isNotEmpty) 'markaz': markaz,
         if (lat != null && lng != null) 'lat': lat,
         if (lat != null && lng != null) 'lng': lng,
       });

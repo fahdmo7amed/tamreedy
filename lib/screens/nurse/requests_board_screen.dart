@@ -28,11 +28,13 @@ class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
   int _attempt = 0;
   String? _busyId;
   String _filter = '';
+  String _statusFilter = '';
   Fix? _fix;
   String? _fixReason;
   bool _locating = false;
   List<PendingItem> _pending = const <PendingItem>[];
   bool _pendingLoading = true;
+  bool _wide = false;
   String? _pendingError;
   Timer? _timer;
 
@@ -64,7 +66,7 @@ class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
     final AppState state = AppScope.read(context);
     try {
       final List<PendingItem> items =
-          await state.remote.pendingForNurse(lat: _fix?.lat, lng: _fix?.lng);
+          await state.remote.pendingForNurse(lat: _fix?.lat, lng: _fix?.lng, wide: _wide);
       if (!mounted) {
         return;
       }
@@ -81,6 +83,152 @@ class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
         _pendingError = error.message;
         _pendingLoading = false;
       });
+    }
+  }
+
+  Future<bool> _confirm(String title, String message) async {
+    final bool? ok = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('لا'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('أيوه'),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  Future<void> _deleteRequest(SharedRequest request) async {
+    if (!await _confirm('تمسح الطلب؟', 'الطلب هيتمسح خالص ومش هيرجع.')) {
+      return;
+    }
+    final AppState state = AppScope.read(context);
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    try {
+      final bool ok = await state.remote.deleteRequest(request.id);
+      messenger.showSnackBar(SnackBar(content: Text(ok ? 'الطلب اتمسح' : 'مش قادرين نمسحه')));
+      setState(() => _attempt++);
+    } on BackendUnavailable catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+
+  Future<void> _reopenRequest(SharedRequest request) async {
+    if (!await _confirm('ترجع الطلب؟', 'الطلب هيرجع لحالة «اتاخد» عشان الممرض يكمله تاني.')) {
+      return;
+    }
+    final AppState state = AppScope.read(context);
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    try {
+      final bool ok = await state.remote.reopenRequest(request.id);
+      messenger.showSnackBar(SnackBar(content: Text(ok ? 'الطلب رجع' : 'مش قادرين نرجعه')));
+      setState(() => _attempt++);
+    } on BackendUnavailable catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+
+  Future<void> _editRequest(SharedRequest request) async {
+    final TextEditingController name = TextEditingController(text: request.patientName);
+    final TextEditingController phone = TextEditingController(text: request.phone);
+    final TextEditingController address = TextEditingController(text: request.address);
+    final TextEditingController service = TextEditingController(text: request.service);
+    final TextEditingController notes = TextEditingController(text: request.notes);
+    String status = request.status;
+    String governorate = request.governorate;
+    String? markaz = request.markaz;
+    final AppState state = AppScope.read(context);
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final bool? saved = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: const Text('تعديل الطلب'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              TextField(controller: name, decoration: const InputDecoration(labelText: 'اسم المريض')),
+              TextField(controller: phone, decoration: const InputDecoration(labelText: 'التليفون')),
+              TextField(controller: address, decoration: const InputDecoration(labelText: 'العنوان')),
+              TextField(controller: service, decoration: const InputDecoration(labelText: 'الخدمة')),
+              TextField(controller: notes, decoration: const InputDecoration(labelText: 'ملاحظات')),
+              DropdownButtonFormField<String>(
+                value: governorate,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'المحافظة'),
+                items: kGovernorates
+                    .map((String g) => DropdownMenuItem<String>(value: g, child: Text(g)))
+                    .toList(growable: false),
+                onChanged: (String? value) => governorate = value ?? governorate,
+              ),
+              DropdownButtonFormField<String>(
+                value: markaz,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'المركز'),
+                items: (kMarkazByGovernorate[governorate] ?? <String>[governorate])
+                    .map((String g) => DropdownMenuItem<String>(value: g, child: Text(g)))
+                    .toList(growable: false),
+                onChanged: (String? value) => markaz = value,
+              ),
+              DropdownButtonFormField<String>(
+                value: status,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'الحالة'),
+                items: const <DropdownMenuItem<String>>[
+                  DropdownMenuItem<String>(value: 'pending', child: Text('مستني ممرض')),
+                  DropdownMenuItem<String>(value: 'accepted', child: Text('اتاخد')),
+                  DropdownMenuItem<String>(value: 'completed', child: Text('خلص')),
+                  DropdownMenuItem<String>(value: 'cancelled', child: Text('ملغي')),
+                ],
+                onChanged: (String? value) => status = value ?? status,
+              ),
+            ],
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('حفظ'),
+          ),
+        ],
+      ),
+    );
+    if (saved != true) {
+      return;
+    }
+    if (name.text.trim().isEmpty || phone.text.trim().isEmpty || address.text.trim().isEmpty) {
+      messenger.showSnackBar(const SnackBar(content: Text('الاسم والتليفون والعنوان مطلوبين.')));
+      return;
+    }
+    try {
+      final bool ok = await state.remote.adminUpdateRequest(
+        id: request.id,
+        patientName: name.text.trim(),
+        phone: phone.text.trim(),
+        address: address.text.trim(),
+        governorate: governorate,
+        markaz: markaz,
+        serviceType: service.text.trim(),
+        notes: notes.text.trim(),
+        status: status,
+      );
+      messenger.showSnackBar(SnackBar(content: Text(ok ? 'اتحفظ' : 'مش قادرين نحفظ')));
+      setState(() => _attempt++);
+    } on BackendUnavailable catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
     }
   }
 
@@ -244,6 +392,11 @@ class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
                     .where((SharedRequest r) => r.governorate == _filter)
                     .toList(growable: false);
               }
+              if (widget.adminMode && _statusFilter.isNotEmpty) {
+                rows = rows
+                    .where((SharedRequest r) => r.status == _statusFilter)
+                    .toList(growable: false);
+              }
               if (rows.isEmpty) {
                 return const EmptyState(
                   icon: Icons.inbox_outlined,
@@ -264,6 +417,9 @@ class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
                     mine: request.nurseId != null && request.nurseId == remote.session?.user.id,
                     busy: _busyId == request.id,
                     distance: _km(request),
+                    onDelete: widget.adminMode ? () => _deleteRequest(request) : null,
+                    onReopen: widget.adminMode ? () => _reopenRequest(request) : null,
+                    onEdit: widget.adminMode ? () => _editRequest(request) : null,
                     onClaim: () => _claim(request),
                     onMaps: () => _openMaps(request),
                   );
@@ -285,6 +441,7 @@ class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
       return Column(
         children: <Widget>[
           if (widget.adminMode) _filterBar(),
+          if (widget.adminMode) _statusBar(),
           Expanded(child: list),
         ],
       );
@@ -325,6 +482,7 @@ class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
             ),
           ),
           if (widget.adminMode) _filterBar(),
+          if (widget.adminMode) _statusBar(),
           Expanded(child: list),
         ],
       ),
@@ -377,6 +535,37 @@ class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                 physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                 children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          _wide
+                              ? 'بتشوف مراكز محافظتك والمحافظات اللي جنبك'
+                              : 'بتشوف طلبات مركزك بس',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'اعرض المراكز اللي جنبي',
+                        style: const TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.navy,
+                        ),
+                      ),
+                      Switch(
+                        value: _wide,
+                        activeThumbColor: AppColors.gold,
+                        onChanged: (bool value) {
+                          setState(() => _wide = value);
+                          _refresh();
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
                   if (_pendingLoading)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 24),
@@ -530,6 +719,28 @@ class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
     );
   }
 
+  Widget _statusBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: DropdownButtonFormField<String>(
+        value: _statusFilter.isEmpty ? null : _statusFilter,
+        isExpanded: true,
+        decoration: const InputDecoration(
+          labelText: 'الحالة',
+          prefixIcon: Icon(Icons.tune_rounded, size: 18),
+        ),
+        items: <DropdownMenuItem<String>>[
+          const DropdownMenuItem<String>(value: '', child: Text('كل الحالات')),
+          const DropdownMenuItem<String>(value: 'pending', child: Text('مستني ممرض')),
+          const DropdownMenuItem<String>(value: 'accepted', child: Text('اتاخد')),
+          const DropdownMenuItem<String>(value: 'completed', child: Text('خلص')),
+          const DropdownMenuItem<String>(value: 'cancelled', child: Text('ملغي')),
+        ],
+        onChanged: (String? value) => setState(() => _statusFilter = value ?? ''),
+      ),
+    );
+  }
+
   Widget _errorState(Object? error) {
     final String message = error is BackendUnavailable
         ? error.message
@@ -614,6 +825,9 @@ class _RequestCard extends StatelessWidget {
     required this.onClaim,
     required this.onMaps,
     this.onComplete,
+    this.onDelete,
+    this.onReopen,
+    this.onEdit,
   });
 
   final SharedRequest request;
@@ -624,6 +838,9 @@ class _RequestCard extends StatelessWidget {
   final VoidCallback onClaim;
   final VoidCallback onMaps;
   final VoidCallback? onComplete;
+  final VoidCallback? onDelete;
+  final VoidCallback? onReopen;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -645,7 +862,14 @@ class _RequestCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           if (request.service.isNotEmpty) InfoRow(label: 'الخدمة', value: request.service),
-          InfoRow(label: 'المحافظة', value: request.governorate),
+          InfoRow(
+            label: 'المكان',
+            value: (request.markaz == null || request.markaz!.isEmpty)
+                ? request.governorate
+                : '${request.governorate} · ${request.markaz}',
+          ),
+          if (request.isEdited && showDetails)
+            const InfoRow(label: 'ملاحظة', value: 'اتعدّل بواسطة المشرف'),
           if (!admin)
             InfoRow(
               label: 'المسافة',
@@ -667,6 +891,37 @@ class _RequestCard extends StatelessWidget {
               label: 'وقت القبول',
               value: '${dayLabelLong(request.acceptedAt!)} · ${clockLabel(request.acceptedAt!)}',
             ),
+          if (admin) ...<Widget>[
+            const SizedBox(height: 10),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: SecondaryButton(
+                    label: 'تعديل',
+                    icon: Icons.edit_outlined,
+                    onPressed: onEdit,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: SecondaryButton(
+                    label: 'مسح',
+                    icon: Icons.delete_outline_rounded,
+                    danger: true,
+                    onPressed: onDelete,
+                  ),
+                ),
+              ],
+            ),
+            if (request.status == 'completed') ...<Widget>[
+              const SizedBox(height: 8),
+              SecondaryButton(
+                label: 'رجّع الطلب',
+                icon: Icons.undo_rounded,
+                onPressed: onReopen,
+              ),
+            ],
+          ],
           if (request.isPending && !admin) ...<Widget>[
             const SizedBox(height: 10),
             PrimaryButton(
@@ -719,7 +974,12 @@ class _PendingCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           if (item.service.isNotEmpty) InfoRow(label: 'الخدمة', value: item.service),
-          InfoRow(label: 'المحافظة', value: item.governorate),
+          InfoRow(
+            label: 'المكان',
+            value: item.markaz == null || item.markaz!.isEmpty
+                ? item.governorate
+                : '${item.governorate} · ${item.markaz}',
+          ),
           InfoRow(
             label: 'المسافة',
             value: item.distanceKm == null ? 'المسافة غير معروفة' : kmLabel(item.distanceKm!),

@@ -58,6 +58,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final ServiceRequest request = await state.createRequest(
       service: service,
       governorate: governorate,
+      markaz: widget.draft.markaz,
       address: widget.draft.address,
       day: day,
       slot: slot,
@@ -136,6 +137,11 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   label: 'المحافظة',
                   value: draft.governorate ?? '—',
                   icon: Icons.place_outlined,
+                ),
+                InfoRow(
+                  label: 'المركز',
+                  value: draft.markaz ?? '—',
+                  icon: Icons.location_city_outlined,
                 ),
                 InfoRow(
                   label: 'العنوان',

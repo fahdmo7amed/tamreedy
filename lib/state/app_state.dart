@@ -158,6 +158,7 @@ class AppState extends ChangeNotifier {
   Future<ServiceRequest> createRequest({
     required ServiceItem service,
     required String governorate,
+    String? markaz,
     required String address,
     required DateTime day,
     required String slot,
@@ -202,6 +203,7 @@ class AppState extends ChangeNotifier {
         service: request.serviceName,
         notes: request.notes,
         governorate: request.governorate,
+        markaz: markaz,
         lat: lat,
         lng: lng,
       );

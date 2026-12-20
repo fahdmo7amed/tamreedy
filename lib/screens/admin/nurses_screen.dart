@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../data/catalog.dart';
 import '../../data/remote_requests.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
@@ -55,6 +56,120 @@ class _NursesScreenState extends State<NursesScreen> {
         _error = error.message;
         _loading = false;
       });
+    }
+  }
+
+  Future<bool> _confirm(String title, String message) async {
+    final bool? ok = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('لا')),
+          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('أيوه')),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  Future<void> _deleteNurse(StaffProfile nurse) async {
+    if (!await _confirm('تحذف الممرض؟', 'البروفايل هيتمسح والحساب مش هيقدر يشوف أي طلبات.')) {
+      return;
+    }
+    final RemoteRequests remote = AppScope.read(context).remote;
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    try {
+      final bool ok = await remote.deleteNurse(nurse.userId);
+      messenger.showSnackBar(SnackBar(content: Text(ok ? 'اتمسح' : 'مش قادرين نمسحه')));
+      await _load();
+    } on BackendUnavailable catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+
+  Future<void> _editNurse(StaffProfile nurse) async {
+    final TextEditingController name = TextEditingController(text: nurse.fullName);
+    final TextEditingController phone = TextEditingController(text: nurse.phone);
+    String governorate = nurse.governorate.isEmpty ? 'القاهرة' : nurse.governorate;
+    String? markaz = nurse.markaz;
+    String status = nurse.status;
+    final RemoteRequests remote = AppScope.read(context).remote;
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final bool? saved = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: const Text('تعديل الممرض'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              TextField(controller: name, decoration: const InputDecoration(labelText: 'الاسم')),
+              TextField(
+                controller: phone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'التليفون'),
+              ),
+              DropdownButtonFormField<String>(
+                value: governorate,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'المحافظة'),
+                items: kGovernorates
+                    .map((String g) => DropdownMenuItem<String>(value: g, child: Text(g)))
+                    .toList(growable: false),
+                onChanged: (String? value) => governorate = value ?? governorate,
+              ),
+              DropdownButtonFormField<String>(
+                value: markaz,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'المركز'),
+                items: (kMarkazByGovernorate[governorate] ?? <String>[governorate])
+                    .map((String g) => DropdownMenuItem<String>(value: g, child: Text(g)))
+                    .toList(growable: false),
+                onChanged: (String? value) => markaz = value,
+              ),
+              DropdownButtonFormField<String>(
+                value: status,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'الحالة'),
+                items: const <DropdownMenuItem<String>>[
+                  DropdownMenuItem<String>(value: 'approved', child: Text('معتمد')),
+                  DropdownMenuItem<String>(value: 'pending', child: Text('منتظر')),
+                  DropdownMenuItem<String>(value: 'suspended', child: Text('موقوف')),
+                  DropdownMenuItem<String>(value: 'rejected', child: Text('مرفوض')),
+                ],
+                onChanged: (String? value) => status = value ?? status,
+              ),
+            ],
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('إلغاء')),
+          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('حفظ')),
+        ],
+      ),
+    );
+    if (saved != true) {
+      return;
+    }
+    if (name.text.trim().isEmpty || phone.text.trim().isEmpty) {
+      messenger.showSnackBar(const SnackBar(content: Text('الاسم والتليفون مطلوبين.')));
+      return;
+    }
+    try {
+      final bool ok = await remote.adminUpdateNurse(
+        userId: nurse.userId,
+        fullName: name.text.trim(),
+        phone: phone.text.trim(),
+        governorate: governorate,
+        markaz: markaz,
+        status: status,
+      );
+      messenger.showSnackBar(SnackBar(content: Text(ok ? 'اتحفظ' : 'مش قادرين نحفظ')));
+      await _load();
+    } on BackendUnavailable catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
     }
   }
 
@@ -133,6 +248,9 @@ class _NursesScreenState extends State<NursesScreen> {
                     stats: _stats[nurse.userId],
                     onApprove: () => _setStatus(nurse, 'approved'),
                     onReject: () => _setStatus(nurse, 'rejected'),
+                    onSuspend: () => _setStatus(nurse, 'suspended'),
+                    onDelete: () => _deleteNurse(nurse),
+                    onEdit: () => _editNurse(nurse),
                   ),
                 )),
           const SizedBox(height: 8),
@@ -150,6 +268,9 @@ class _NursesScreenState extends State<NursesScreen> {
                     nurse: nurse,
                     busy: false,
                     stats: _stats[nurse.userId],
+                    onSuspend: () => _setStatus(nurse, 'suspended'),
+                    onDelete: () => _deleteNurse(nurse),
+                    onEdit: () => _editNurse(nurse),
                   ),
                 )),
           if (rejected.isNotEmpty) ...<Widget>[
@@ -162,6 +283,8 @@ class _NursesScreenState extends State<NursesScreen> {
                     busy: _busyId == nurse.userId,
                     stats: _stats[nurse.userId],
                     onApprove: () => _setStatus(nurse, 'approved'),
+                    onDelete: () => _deleteNurse(nurse),
+                    onEdit: () => _editNurse(nurse),
                   ),
                 )),
           ],
@@ -178,6 +301,9 @@ class _NurseCard extends StatelessWidget {
     this.stats,
     this.onApprove,
     this.onReject,
+    this.onSuspend,
+    this.onDelete,
+    this.onEdit,
   });
 
   final StaffProfile nurse;
@@ -185,6 +311,9 @@ class _NurseCard extends StatelessWidget {
   final List<num>? stats;
   final VoidCallback? onApprove;
   final VoidCallback? onReject;
+  final VoidCallback? onSuspend;
+  final VoidCallback? onDelete;
+  final VoidCallback? onEdit;
 
   Future<void> _showRatings(BuildContext context) async {
     final RemoteRequests remote = AppScope.read(context).remote;
@@ -317,6 +446,12 @@ class _NurseCard extends StatelessWidget {
           const SizedBox(height: 6),
           InfoRow(label: 'المحافظة', value: nurse.governorate.isEmpty ? '—' : nurse.governorate),
           _NurseDocs(nurse: nurse),
+          InfoRow(
+            label: 'المكان',
+            value: (nurse.markaz == null || nurse.markaz!.isEmpty)
+                ? nurse.governorate
+                : '${nurse.governorate} · ${nurse.markaz}',
+          ),
           InfoRow(label: 'التليفون', value: nurse.phone.isEmpty ? '—' : nurse.phone),
           InfoRow(label: 'الإيميل', value: nurse.email),
           InfoRow(label: 'اتسجل', value: dayLabelLong(nurse.createdAt)),
@@ -339,6 +474,40 @@ class _NurseCard extends StatelessWidget {
                       label: 'رفض',
                       danger: true,
                       onPressed: busy ? null : onReject,
+                    ),
+                  ),
+              ],
+            ),
+          ],
+          if (onEdit != null || onSuspend != null || onDelete != null) ...<Widget>[
+            const SizedBox(height: 10),
+            Row(
+              children: <Widget>[
+                if (onEdit != null)
+                  Expanded(
+                    child: SecondaryButton(
+                      label: 'تعديل',
+                      icon: Icons.edit_outlined,
+                      onPressed: onEdit,
+                    ),
+                  ),
+                if (onEdit != null) const SizedBox(width: 8),
+                if (onSuspend != null)
+                  Expanded(
+                    child: SecondaryButton(
+                      label: 'إيقاف',
+                      icon: Icons.pause_circle_outline_rounded,
+                      onPressed: onSuspend,
+                    ),
+                  ),
+                if (onSuspend != null) const SizedBox(width: 8),
+                if (onDelete != null)
+                  Expanded(
+                    child: SecondaryButton(
+                      label: 'حذف',
+                      icon: Icons.delete_outline_rounded,
+                      danger: true,
+                      onPressed: onDelete,
                     ),
                   ),
               ],

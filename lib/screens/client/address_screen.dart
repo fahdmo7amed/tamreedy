@@ -24,12 +24,14 @@ class AddressScreen extends StatefulWidget {
 class _AddressScreenState extends State<AddressScreen> {
   final TextEditingController _address = TextEditingController();
   String? _governorate;
+  String? _markaz;
 
   @override
   void initState() {
     super.initState();
     _address.text = widget.draft.address;
     _governorate = widget.draft.governorate;
+    _markaz = widget.draft.markaz;
   }
 
   @override
@@ -38,7 +40,8 @@ class _AddressScreenState extends State<AddressScreen> {
     super.dispose();
   }
 
-  bool get _valid => _governorate != null && _address.text.trim().length >= 5;
+  bool get _valid =>
+      _governorate != null && _markaz != null && _address.text.trim().length >= 5;
 
   Future<void> _openMap() async {
     final LatLng? picked = await Navigator.of(context).push<LatLng>(
@@ -57,6 +60,7 @@ class _AddressScreenState extends State<AddressScreen> {
   void _next() {
     widget.draft
       ..governorate = _governorate
+      ..markaz = _markaz
       ..address = _address.text.trim();
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (BuildContext context) => TimeScreen(draft: widget.draft)),
@@ -100,9 +104,34 @@ class _AddressScreenState extends State<AddressScreen> {
                 selected: _governorate,
               );
               if (picked != null) {
-                setState(() => _governorate = picked);
+                setState(() {
+                  _governorate = picked;
+                  _markaz = null;
+                });
               }
             },
+          ),
+          const SizedBox(height: 16),
+          PickerField(
+            label: 'المركز / القسم',
+            value: _markaz,
+            icon: Icons.location_city_outlined,
+            placeholder: _governorate == null
+                ? 'اختار المحافظة الأول'
+                : 'اختار المركز',
+            onTap: _governorate == null
+                ? () {}
+                : () async {
+                    final String? picked = await showOptionSheet(
+                      context,
+                      title: 'المركز',
+                      options: kMarkazByGovernorate[_governorate] ?? <String>[_governorate!],
+                      selected: _markaz,
+                    );
+                    if (picked != null) {
+                      setState(() => _markaz = picked);
+                    }
+                  },
           ),
           const SizedBox(height: 16),
           const Text(

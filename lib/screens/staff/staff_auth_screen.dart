@@ -28,6 +28,7 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
   final TextEditingController _name = TextEditingController();
   final TextEditingController _phone = TextEditingController();
   String? _governorate;
+  String? _markaz;
   bool _signUp = false;
   bool _busy = false;
   String? _error;
@@ -85,8 +86,11 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
       return;
     }
     if (_signUp) {
-      if (_name.text.trim().isEmpty || _phone.text.trim().isEmpty || _governorate == null) {
-        setState(() => _error = 'اكتب اسمك وتليفونك واختار محافظتك.');
+      if (_name.text.trim().isEmpty ||
+          _phone.text.trim().isEmpty ||
+          _governorate == null ||
+          _markaz == null) {
+        setState(() => _error = 'اكتب اسمك وتليفونك واختار محافظتك ومركزك.');
         return;
       }
     }
@@ -102,6 +106,7 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
           fullName: _name.text,
           phone: _phone.text,
           governorate: _governorate!,
+          markaz: _markaz,
         );
         // الصور بترفع بعد ما الحساب يتعمل. لو فشلت، الحساب بيفضل موجود
         // والمشرف بيشوف إن مفيش صور.
@@ -226,7 +231,26 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
                       items: kGovernorates
                           .map((String g) => DropdownMenuItem<String>(value: g, child: Text(g)))
                           .toList(growable: false),
-                      onChanged: (String? value) => setState(() => _governorate = value),
+                      onChanged: (String? value) => setState(() {
+                        _governorate = value;
+                        _markaz = null;
+                      }),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      value: _markaz,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'المركز / القسم',
+                        prefixIcon: Icon(Icons.location_city_outlined, size: 18),
+                      ),
+                      items: (_governorate == null
+                              ? const <String>[]
+                              : (kMarkazByGovernorate[_governorate] ?? <String>[_governorate!]))
+                          .map((String g) =>
+                              DropdownMenuItem<String>(value: g, child: Text(g)))
+                          .toList(growable: false),
+                      onChanged: (String? value) => setState(() => _markaz = value),
                     ),
                     const SizedBox(height: 14),
                     const Text(

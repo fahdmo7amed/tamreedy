@@ -6,6 +6,7 @@ import '../../data/catalog.dart';
 class RequestDraft {
   ServiceItem? service;
   String? governorate;
+  String? markaz;
   String address = '';
   DateTime? day;
   String? slot;

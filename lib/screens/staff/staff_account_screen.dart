@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../data/catalog.dart';
 import '../../data/remote_requests.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
@@ -56,6 +57,141 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
       if (mounted) {
         setState(() => _uploading = false);
       }
+    }
+  }
+
+  Future<void> _editProfile(StaffProfile profile) async {
+    final TextEditingController name = TextEditingController(text: profile.fullName);
+    final TextEditingController phone = TextEditingController(text: profile.phone);
+    String governorate = profile.governorate.isEmpty ? 'القاهرة' : profile.governorate;
+    String? markaz = profile.markaz;
+    final RemoteRequests remote = AppScope.read(context).remote;
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final bool? saved = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: const Text('تعديل بياناتي'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              TextField(controller: name, decoration: const InputDecoration(labelText: 'الاسم')),
+              TextField(
+                controller: phone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'التليفون'),
+              ),
+              DropdownButtonFormField<String>(
+                value: governorate,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'المحافظة'),
+                items: kGovernorates
+                    .map((String g) => DropdownMenuItem<String>(value: g, child: Text(g)))
+                    .toList(growable: false),
+                onChanged: (String? value) => governorate = value ?? governorate,
+              ),
+              DropdownButtonFormField<String>(
+                value: markaz,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'المركز'),
+                items: (kMarkazByGovernorate[governorate] ?? <String>[governorate])
+                    .map((String g) => DropdownMenuItem<String>(value: g, child: Text(g)))
+                    .toList(growable: false),
+                onChanged: (String? value) => markaz = value,
+              ),
+            ],
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('إلغاء')),
+          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('حفظ')),
+        ],
+      ),
+    );
+    if (saved != true) {
+      return;
+    }
+    if (name.text.trim().isEmpty || phone.text.trim().isEmpty) {
+      messenger.showSnackBar(const SnackBar(content: Text('الاسم والتليفون مطلوبين.')));
+      return;
+    }
+    try {
+      final bool ok = await remote.updateMyProfile(
+        fullName: name.text.trim(),
+        phone: phone.text.trim(),
+        governorate: governorate,
+        markaz: markaz,
+      );
+      messenger.showSnackBar(SnackBar(content: Text(ok ? 'اتحفظ' : 'مش قادرين نحفظ')));
+      if (mounted && ok) {
+        setState(() => _reload++);
+      }
+    } on BackendUnavailable catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+
+  Future<void> _changePassword() async {
+    final TextEditingController oldPass = TextEditingController();
+    final TextEditingController newPass = TextEditingController();
+    final TextEditingController confirmPass = TextEditingController();
+    final RemoteRequests remote = AppScope.read(context).remote;
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final bool? saved = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: const Text('تغيير كلمة السر'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              TextField(
+                controller: oldPass,
+                obscureText: true,
+                textDirection: TextDirection.ltr,
+                decoration: const InputDecoration(labelText: 'كلمة السر القديمة'),
+              ),
+              TextField(
+                controller: newPass,
+                obscureText: true,
+                textDirection: TextDirection.ltr,
+                decoration: const InputDecoration(labelText: 'كلمة السر الجديدة'),
+              ),
+              TextField(
+                controller: confirmPass,
+                obscureText: true,
+                textDirection: TextDirection.ltr,
+                decoration: const InputDecoration(labelText: 'أكد كلمة السر الجديدة'),
+              ),
+            ],
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('إلغاء')),
+          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('احفظ')),
+        ],
+      ),
+    );
+    if (saved != true) {
+      return;
+    }
+    if (oldPass.text.isEmpty || newPass.text.isEmpty) {
+      messenger.showSnackBar(const SnackBar(content: Text('اكتب كلمة السر القديمة والجديدة.')));
+      return;
+    }
+    if (newPass.text.length < 6) {
+      messenger.showSnackBar(const SnackBar(content: Text('كلمة السر الجديدة لازم ٦ حروف على الأقل.')));
+      return;
+    }
+    if (newPass.text != confirmPass.text) {
+      messenger.showSnackBar(const SnackBar(content: Text('كلمة السر الجديدة مش متطابقة.')));
+      return;
+    }
+    try {
+      await remote.changePassword(oldPassword: oldPass.text, newPassword: newPass.text);
+      messenger.showSnackBar(const SnackBar(content: Text('كلمة السر اتغيرت')));
+    } on BackendUnavailable catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
     }
   }
 
@@ -199,6 +335,23 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
             },
           ),
         ],
+        const SizedBox(height: 12),
+        SecondaryButton(
+          label: 'تعديل بياناتي',
+          icon: Icons.edit_outlined,
+          onPressed: () async {
+            final StaffProfile? profile = await remote.currentProfile();
+            if (profile != null && context.mounted) {
+              await _editProfile(profile);
+            }
+          },
+        ),
+        const SizedBox(height: 10),
+        SecondaryButton(
+          label: 'تغيير كلمة السر',
+          icon: Icons.lock_outline_rounded,
+          onPressed: _changePassword,
+        ),
         const SizedBox(height: 16),
         SecondaryButton(
           label: 'خروج من الحساب',
