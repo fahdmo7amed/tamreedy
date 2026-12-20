@@ -63,6 +63,7 @@ class SharedRequest {
     this.updatedAt,
     this.lat,
     this.lng,
+    this.preferredGender,
   });
 
   final String id;
@@ -89,6 +90,14 @@ class SharedRequest {
 
   bool get isPending => status == 'pending';
 
+  final String? preferredGender;
+
+  String get preferredGenderLabel => switch (preferredGender) {
+        'male' => 'ممرض',
+        'female' => 'ممرضة',
+        _ => 'أي حد',
+      };
+
   factory SharedRequest.fromRow(Map<String, dynamic> row) {
     return SharedRequest(
       id: (row['id'] ?? '').toString(),
@@ -109,6 +118,7 @@ class SharedRequest {
       acceptedAt: DateTime.tryParse((row['accepted_at'] ?? '').toString())?.toLocal(),
       lat: (row['lat'] as num?)?.toDouble(),
       lng: (row['lng'] as num?)?.toDouble(),
+      preferredGender: row['preferred_gender']?.toString(),
     );
   }
 }
@@ -128,6 +138,7 @@ class StaffProfile {
     this.idCardPath,
     this.nationalIdPath,
     this.avatarPath,
+    this.gender,
   });
 
   final String userId;
@@ -142,6 +153,9 @@ class StaffProfile {
   final String? idCardPath;
   final String? nationalIdPath;
   final String? avatarPath;
+  final String? gender;
+
+  String get genderLabel => gender == 'female' ? 'ممرضة' : (gender == 'male' ? 'ممرض' : 'غير محدد');
 
   bool get hasIdCard => idCardPath != null && idCardPath!.isNotEmpty;
   bool get hasNationalId => nationalIdPath != null && nationalIdPath!.isNotEmpty;
@@ -165,6 +179,7 @@ class StaffProfile {
         idCardPath: row['id_card_path']?.toString(),
         nationalIdPath: row['national_id_path']?.toString(),
         avatarPath: row['avatar_path']?.toString(),
+        gender: row['gender']?.toString(),
       );
 }
 
@@ -404,6 +419,7 @@ class RemoteRequests {
     double? lat,
     double? lng,
     String? status,
+    String? preferredGender,
   }) async {
     final dynamic ok = await _db.rpc('admin_update_request', params: <String, dynamic>{
       'p_id': id,
@@ -428,6 +444,7 @@ class RemoteRequests {
     String? governorate,
     String? markaz,
     String? status,
+    String? gender,
   }) async {
     final dynamic ok = await _db.rpc('admin_update_nurse', params: <String, dynamic>{
       'p_user_id': userId,
@@ -436,6 +453,7 @@ class RemoteRequests {
       'p_governorate': governorate,
       'p_markaz': markaz,
       'p_status': status,
+      'p_gender': gender,
     });
     return ok == true;
   }
@@ -445,6 +463,7 @@ class RemoteRequests {
     String? phone,
     String? governorate,
     String? markaz,
+    String? gender,
   }) async {
     try {
       final dynamic ok = await _db.rpc('update_my_profile', params: <String, dynamic>{
@@ -452,6 +471,7 @@ class RemoteRequests {
         'p_phone': phone,
         'p_governorate': governorate,
         'p_markaz': markaz,
+        'p_gender': gender,
       });
       return ok == true;
     } catch (_) {
@@ -553,6 +573,7 @@ class RemoteRequests {
     required String phone,
     required String governorate,
     String? markaz,
+    required String gender,
   }) async {
     if (!_ready) {
       throw const BackendUnavailable(_notConfiguredMessage);
@@ -569,6 +590,7 @@ class RemoteRequests {
         'email': email.trim(),
         'role': 'nurse',
         'status': 'pending',
+        'gender': gender,
         'full_name': fullName.trim(),
         'phone': phone.trim(),
         'governorate': governorate,
@@ -729,6 +751,7 @@ class RemoteRequests {
     String? placeName,
     double? lat,
     double? lng,
+    String preferredGender = 'any',
   }) async {
     if (!_ready) {
       throw const BackendUnavailable(_notConfiguredMessage);
@@ -742,6 +765,7 @@ class RemoteRequests {
         'notes': notes,
         'status': 'pending',
         'governorate': governorate,
+        'preferred_gender': preferredGender,
         if (markaz != null && markaz.isNotEmpty) 'markaz': markaz,
         if (placeName != null && placeName.isNotEmpty) 'place_name': placeName,
         if (lat != null && lng != null) 'lat': lat,

@@ -30,6 +30,7 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
   final TextEditingController _phone = TextEditingController();
   String? _governorate;
   String? _markaz;
+  String _gender = 'male';
   bool _signUp = false;
   bool _busy = false;
   String? _error;
@@ -113,6 +114,7 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
           phone: normalizeEgyptianMobile(_phone.text) ?? _phone.text.trim(),
           governorate: _governorate!,
           markaz: _markaz,
+          gender: _gender,
         );
         // الصور بترفع بعد ما الحساب يتعمل. لو فشلت، الحساب بيفضل موجود
         // والمشرف بيشوف إن مفيش صور.
@@ -228,7 +230,22 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
-                      value: _governorate,
+                      initialValue: _gender,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'النوع',
+                        prefixIcon: Icon(Icons.person_outline_rounded),
+                      ),
+                      items: const <DropdownMenuItem<String>>[
+                        DropdownMenuItem<String>(value: 'male', child: Text('ممرض')),
+                        DropdownMenuItem<String>(value: 'female', child: Text('ممرضة')),
+                      ],
+                      onChanged: (String? value) =>
+                          setState(() => _gender = value ?? 'male'),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: _governorate,
                       isExpanded: true,
                       decoration: const InputDecoration(
                         labelText: 'المحافظة',

@@ -73,6 +73,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       notes: _notes.text.trim(),
       lat: pin?.latitude,
       lng: pin?.longitude,
+      preferredGender: widget.draft.preferredGender,
     );
     if (!mounted) {
       return;

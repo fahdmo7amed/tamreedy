@@ -95,6 +95,7 @@ class _NursesScreenState extends State<NursesScreen> {
     String governorate = nurse.governorate.isEmpty ? 'القاهرة' : nurse.governorate;
     String? markaz = nurse.markaz;
     String status = nurse.status;
+    String gender = nurse.gender ?? 'male';
     final RemoteRequests remote = AppScope.read(context).remote;
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     final bool? saved = await showDialog<bool>(
@@ -128,6 +129,16 @@ class _NursesScreenState extends State<NursesScreen> {
                     .map((String g) => DropdownMenuItem<String>(value: g, child: Text(g)))
                     .toList(growable: false),
                 onChanged: (String? value) => markaz = value,
+              ),
+              DropdownButtonFormField<String>(
+                value: gender,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'النوع'),
+                items: const <DropdownMenuItem<String>>[
+                  DropdownMenuItem<String>(value: 'male', child: Text('ممرض')),
+                  DropdownMenuItem<String>(value: 'female', child: Text('ممرضة')),
+                ],
+                onChanged: (String? value) => gender = value ?? gender,
               ),
               DropdownButtonFormField<String>(
                 value: status,
@@ -165,6 +176,7 @@ class _NursesScreenState extends State<NursesScreen> {
         governorate: governorate,
         markaz: markaz,
         status: status,
+        gender: gender,
       );
       messenger.showSnackBar(SnackBar(content: Text(ok ? 'اتحفظ' : 'مش قادرين نحفظ')));
       await _load();
@@ -444,6 +456,7 @@ class _NurseCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
+          InfoRow(label: 'النوع', value: nurse.genderLabel),
           InfoRow(label: 'المحافظة', value: nurse.governorate.isEmpty ? '—' : nurse.governorate),
           _NurseDocs(nurse: nurse),
           InfoRow(

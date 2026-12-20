@@ -166,6 +166,7 @@ class AppState extends ChangeNotifier {
     String notes = '',
     double? lat,
     double? lng,
+    String preferredGender = 'any',
   }) async {
     final AppUser? current = user;
     if (current == null) {
@@ -208,6 +209,7 @@ class AppState extends ChangeNotifier {
         placeName: placeName,
         lat: lat,
         lng: lng,
+        preferredGender: preferredGender,
       );
       syncError = null;
     } on BackendUnavailable catch (error) {

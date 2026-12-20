@@ -12,6 +12,9 @@ class RequestDraft {
   String? slot;
   String notes = '';
 
+  /// تفضيل المريض: أي حد / ممرض / ممرضة.
+  String preferredGender = 'any';
+
   /// الموقع اللي المريض أكده على الخريطة في خطوة العنوان.
   LatLng? pin;
   String? placeName;

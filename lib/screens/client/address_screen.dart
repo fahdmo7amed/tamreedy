@@ -145,6 +145,34 @@ class _AddressScreenState extends State<AddressScreen> {
           ),
           const SizedBox(height: 16),
           const Text(
+            'مين تحب يجي؟',
+            style: TextStyle(
+              fontFamily: 'Cairo',
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.muted,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            children: <Widget>[
+              for (final MapEntry<String, String> option in const <String, String>{
+                'any': 'أي حد',
+                'female': 'ممرضة',
+                'male': 'ممرض',
+              }.entries)
+                ChoiceChip(
+                  label: Text(option.value),
+                  selected: widget.draft.preferredGender == option.key,
+                  onSelected: (_) => setState(
+                    () => widget.draft.preferredGender = option.key,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          const Text(
             'العنوان بالتفصيل',
             style: TextStyle(
               fontFamily: 'Cairo',

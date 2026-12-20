@@ -74,7 +74,8 @@ function Dashboard({ data }) {
       <h2>آخر الطلبات</h2>
       <table>
         <thead>
-          <tr><th>المريض</th><th>المكان</th><th>الخدمة</th><th>الحالة</th></tr>
+          <tr><th>المريض</th><th>المكان</th><th>الخدمة</th>
+            <th>مين يجي</th><th>الحالة</th></tr>
         </thead>
         <tbody>
           {(data.recent || []).map((r) => (
@@ -82,6 +83,7 @@ function Dashboard({ data }) {
               <td>{r.patient_name || 'مريض'}</td>
               <td>{r.governorate}{r.markaz ? ` · ${r.markaz}` : ''}</td>
               <td>{r.service_type}</td>
+              <td>{r.preferred_gender === 'male' ? 'ممرض' : r.preferred_gender === 'female' ? 'ممرضة' : 'أي حد'}</td>
               <td>{STATUS[r.status] || r.status}</td>
             </tr>
           ))}
@@ -146,6 +148,7 @@ function Requests({ rows, onAction }) {
               <td dir="ltr">{r.phone}</td>
               <td>{r.governorate}{r.markaz ? ` · ${r.markaz}` : ''}</td>
               <td>{r.service_type}</td>
+              <td>{r.preferred_gender === 'male' ? 'ممرض' : r.preferred_gender === 'female' ? 'ممرضة' : 'أي حد'}</td>
               <td>{STATUS[r.status] || r.status}</td>
               <td>{r.rating ? `${r.rating}★` : '—'}</td>
               <td className="actions">
@@ -257,6 +260,7 @@ function Accounts({ data, services, onAction }) {
             <tr key={r.id}>
               <td>{r.patient_name || 'مريض'}</td>
               <td>{r.service_type}</td>
+              <td>{r.preferred_gender === 'male' ? 'ممرض' : r.preferred_gender === 'female' ? 'ممرضة' : 'أي حد'}</td>
               <td>{r.governorate}{r.markaz ? ` · ${r.markaz}` : ''}</td>
               <td>{r.nurse_name || '—'}</td>
               <td>{r.service_price ?? 0}</td>
