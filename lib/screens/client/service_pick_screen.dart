@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../data/catalog.dart';
+import '../../data/remote_requests.dart';
+import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/format.dart';
 import '../../widgets/common.dart';
@@ -22,6 +24,43 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
   String? _selected;
   final TextEditingController _search = TextEditingController();
   String _category = 'الكل';
+  List<ServiceItem> _remoteServices = const <ServiceItem>[];
+
+  /// الخدمات بتيجي من جدول services في قاعدة البيانات، والكتالوج المحلي fallback.
+  List<ServiceItem> get _all =>
+      _remoteServices.isEmpty ? kAllServices : _remoteServices;
+
+  Future<void> _loadServices() async {
+    final RemoteRequests remote = AppScope.read(context).remote;
+    final List<Map<String, dynamic>> rows = await remote.services();
+    if (!mounted) {
+      return;
+    }
+    final List<ServiceItem> mapped = <ServiceItem>[];
+    for (final Map<String, dynamic> r in rows) {
+      if (r['active'] == false) {
+        continue;
+      }
+      final String name = (r['name'] ?? '').toString();
+      if (name.isEmpty) {
+        continue;
+      }
+      final ServiceItem? local = kAllServices
+          .where((ServiceItem s) => s.name == name)
+          .cast<ServiceItem?>()
+          .firstWhere((ServiceItem? s) => true, orElse: () => null);
+      mapped.add(ServiceItem(
+        id: (r['id'] ?? name).toString(),
+        name: name,
+        description: local?.description ?? 'خدمة',
+        price: ((r['price'] as num?) ?? 0).round(),
+        minutes: local?.minutes ?? 0,
+        icon: local?.icon ?? Icons.medical_services_outlined,
+        category: (r['category'] ?? local?.category ?? 'خدمات').toString(),
+      ));
+    }
+    setState(() => _remoteServices = mapped);
+  }
 
   @override
   void dispose() {
@@ -31,7 +70,7 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
 
   List<String> get _categories {
     final Set<String> set = <String>{'الكل'};
-    for (final ServiceItem s in kAllServices) {
+    for (final ServiceItem s in _all) {
       set.add(s.category);
     }
     return set.toList(growable: false);
@@ -39,7 +78,7 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
 
   List<ServiceItem> get _visible {
     final String q = _search.text.trim();
-    return kAllServices.where((ServiceItem s) {
+    return _all.where((ServiceItem s) {
       if (_category != 'الكل' && s.category != _category) {
         return false;
       }
@@ -54,6 +93,7 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
   void initState() {
     super.initState();
     _selected = widget.initialServiceId;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadServices());
     if (_selected != null) {
       _draft.service = serviceById(_selected!);
     }
@@ -151,7 +191,9 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
                                 Text(
                                   service.price == 0
                                       ? 'السعر بيتحدد بعد المراجعة'
-                                      : '${money(service.price)} · ${service.minutes} دقيقة',
+                                      : service.minutes == 0
+                                          ? money(service.price)
+                                          : '${money(service.price)} · ${service.minutes} دقيقة',
                                   style: const TextStyle(
                                     fontFamily: 'Cairo',
                                     fontSize: 12.5,

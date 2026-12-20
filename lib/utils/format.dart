@@ -28,9 +28,9 @@ const List<String> _months = <String>[
 final NumberFormat _thousands = NumberFormat('#,###', 'en');
 
 /// ١٥٠ → "150 ج.م" (أرقام لاتينية زي التصميم المعتمد).
-String money(int value) => '${_thousands.format(value)} ج.م';
+String money(num value) => '${_thousands.format(value.round())} ج.م';
 
-String moneyShort(int value) => _thousands.format(value);
+String moneyShort(num value) => _thousands.format(value.round());
 
 String weekdayName(DateTime date) => _weekdays[date.weekday - 1];
 
