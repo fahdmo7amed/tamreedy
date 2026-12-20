@@ -9,6 +9,7 @@ class ServiceItem {
     required this.price,
     required this.minutes,
     required this.icon,
+    this.category = 'تمريض',
   });
 
   final String id;
@@ -17,6 +18,7 @@ class ServiceItem {
   final int price;
   final int minutes;
   final IconData icon;
+  final String category;
 }
 
 const List<ServiceItem> kServices = <ServiceItem>[
@@ -183,3 +185,55 @@ const Map<String, List<String>> kMarkazByGovernorate = <String, List<String>>{
   'جنوب سيناء': <String>['أبو رديس', 'أبو زنيمة', 'الطور', 'دهب', 'رأس سدر', 'سانت كاترين', 'شرم الشيخ', 'طابا', 'غير مُبيّن', 'مركز', 'نويبع'],
   'البحر الأحمر': <String>['الشلاتين', 'الغردقة', 'القصير', 'حلايب', 'رأس غارب', 'سفاجا', 'مرسى علم', 'مركز'],
 };
+
+/// تحاليل معملية: الأسعار صفر لحد ما المشرف يسعرها.
+const List<ServiceItem> kLabTests = <ServiceItem>[
+  // صورة دم وكيمياء
+  ServiceItem(id: 'lab-cbc', name: 'صورة دم كاملة (CBC)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
+  ServiceItem(id: 'lab-fbs', name: 'سكر صائم (FBS)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
+  ServiceItem(id: 'lab-rbs', name: 'سكر عشوائي (RBS)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
+  ServiceItem(id: 'lab-hba1c', name: 'سكر تراكمي (HbA1c)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
+  ServiceItem(id: 'lab-lft', name: 'وظائف كبد (LFT)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
+  ServiceItem(id: 'lab-kft', name: 'وظائف كلى (KFT)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
+  ServiceItem(id: 'lab-lipid', name: 'دهون كاملة (Lipid profile)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
+  ServiceItem(id: 'lab-iron', name: 'حديد (Serum iron)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
+  ServiceItem(id: 'lab-ferritin', name: 'فيريتين (Ferritin)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
+  ServiceItem(id: 'lab-vitd', name: 'فيتامين د (Vit D)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
+  ServiceItem(id: 'lab-vitb12', name: 'فيتامين ب١٢ (B12)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
+  ServiceItem(id: 'lab-uric', name: 'حمض يوريك (Uric acid)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
+  ServiceItem(id: 'lab-ca', name: 'كالسيوم (Calcium)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
+  ServiceItem(id: 'lab-na-k', name: 'صوديوم وبوتاسيوم (Na/K)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
+  ServiceItem(id: 'lab-crp', name: 'بروتين سي التفاعلي (CRP)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
+  ServiceItem(id: 'lab-esr', name: 'سرعة ترسيب (ESR)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'صورة دم وكيمياء'),
+  // هرمونات
+  ServiceItem(id: 'lab-tsh', name: 'هرمون الغدة الدرقية (TSH)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'هرمونات'),
+  ServiceItem(id: 'lab-t3', name: 'ثلاثي يودوثيرونين (T3)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'هرمونات'),
+  ServiceItem(id: 'lab-t4', name: 'ثيروكسين (T4)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'هرمونات'),
+  ServiceItem(id: 'lab-hcg', name: 'هرمون الحمل (HCG)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'هرمونات'),
+  ServiceItem(id: 'lab-lh', name: 'هرمون LH', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'هرمونات'),
+  ServiceItem(id: 'lab-fsh', name: 'هرمون FSH', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'هرمونات'),
+  ServiceItem(id: 'lab-prolactin', name: 'برولاكتين (Prolactin)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'هرمونات'),
+  ServiceItem(id: 'lab-testosterone', name: 'تستوستيرون (Testosterone)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'هرمونات'),
+  ServiceItem(id: 'lab-cortisol', name: 'كورتيزول (Cortisol)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'هرمونات'),
+  // مناعة وأجسام مضادة
+  ServiceItem(id: 'lab-ana', name: 'أجسام مضادة للنواة (ANA)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'مناعة وأجسام مضادة'),
+  ServiceItem(id: 'lab-rf', name: 'عامل الروماتويد (RF)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'مناعة وأجسام مضادة'),
+  ServiceItem(id: 'lab-hbsag', name: 'فيروس بي (HBsAg)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'مناعة وأجسام مضادة'),
+  ServiceItem(id: 'lab-hcv', name: 'فيروس سي (HCV Ab)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'مناعة وأجسام مضادة'),
+  // أورام
+  ServiceItem(id: 'lab-afp', name: 'دلالة أورام كبد (AFP)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'دلالات أورام'),
+  ServiceItem(id: 'lab-cea', name: 'دلالة أورام قولون (CEA)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'دلالات أورام'),
+  ServiceItem(id: 'lab-ca125', name: 'دلالة أورام مبيض (CA 125)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'دلالات أورام'),
+  ServiceItem(id: 'lab-psa', name: 'دلالة أورام بروستاتا (PSA)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'دلالات أورام'),
+  // بول وبراز
+  ServiceItem(id: 'lab-urine', name: 'تحليل بول كامل', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'بول وبراز'),
+  ServiceItem(id: 'lab-stool', name: 'تحليل براز', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'بول وبراز'),
+  // ميكروبيولوجي
+  ServiceItem(id: 'lab-urine-culture', name: 'مزرعة بول', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'ميكروبيولوجي ومزارع'),
+  ServiceItem(id: 'lab-swab', name: 'مزرعة مسحة', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'ميكروبيولوجي ومزارع'),
+  // أنسجة
+  ServiceItem(id: 'lab-biopsy', name: 'فحص أنسجة (Biopsy)', description: 'تحليل معملي', price: 0, minutes: 0, icon: Icons.science_outlined, category: 'أنسجة'),
+];
+
+/// كل الخدمات اللي المريض بيختار منها.
+List<ServiceItem> get kAllServices => <ServiceItem>[...kServices, ...kLabTests];

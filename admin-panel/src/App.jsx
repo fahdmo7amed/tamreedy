@@ -223,6 +223,55 @@ function Doc({ path, label }) {
   return url ? <a href={url} target="_blank" rel="noreferrer">{label}</a> : <span className="muted">…</span>;
 }
 
+function Accounts({ data, services, onAction }) {
+  if (!data) return <p className="muted">بنحمّل…</p>;
+  return (
+    <>
+      <div className="stats">
+        <Stat label="النهارده" value={data.today} />
+        <Stat label="الشهر" value={data.month} />
+        <Stat label="الإجمالي" value={data.all_time} />
+        <Stat label="مستحق للممرضين" value={data.owed_to_nurses} />
+        <Stat label="لسه ما اتحصلش" value={data.uncollected} />
+      </div>
+      <h2>أسعار الخدمات</h2>
+      <table>
+        <thead><tr><th>الخدمة</th><th>السعر</th><th>نصيب الممرض</th><th>متاحة</th><th>إجراءات</th></tr></thead>
+        <tbody>
+          {services.map((s) => (
+            <tr key={s.id}>
+              <td>{s.name}</td>
+              <td>{s.price}</td>
+              <td>{s.nurse_share_type === 'fixed' ? `${s.nurse_share_value} جنيه` : `${s.nurse_share_value}%`}</td>
+              <td>{s.active ? 'أيوه' : 'لأ'}</td>
+              <td className="actions"><button onClick={() => onAction('service', s)}>تعديل</button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <h2>الزيارات المكتملة</h2>
+      <table>
+        <thead><tr><th>المريض</th><th>الخدمة</th><th>المكان</th><th>الممرض</th><th>السعر</th><th>للممرض</th><th>للمنصة</th><th>اتحصّل</th><th>اتدفع</th></tr></thead>
+        <tbody>
+          {(data.rows || []).map((r) => (
+            <tr key={r.id}>
+              <td>{r.patient_name || 'مريض'}</td>
+              <td>{r.service_type}</td>
+              <td>{r.governorate}{r.markaz ? ` · ${r.markaz}` : ''}</td>
+              <td>{r.nurse_name || '—'}</td>
+              <td>{r.service_price ?? 0}</td>
+              <td>{r.nurse_share_amount ?? 0}</td>
+              <td>{r.platform_share_amount ?? 0}</td>
+              <td><button onClick={() => onAction('collected', r)}>{r.collected_at ? 'اتحصّل ✓' : 'علّم'}</button></td>
+              <td><button onClick={() => onAction('paid', r)}>{r.paid_nurse_at ? 'اتدفع ✓' : 'علّم'}</button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
 export default function App() {
   const [session, setSession] = useState(null);
   const [tab, setTab] = useState('dashboard');
@@ -230,6 +279,8 @@ export default function App() {
   const [requests, setRequests] = useState([]);
   const [nurses, setNurses] = useState([]);
   const [stats, setStats] = useState({});
+  const [accounts, setAccounts] = useState(null);
+  const [services, setServices] = useState([]);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -248,6 +299,10 @@ export default function App() {
     setRequests(reqRows || []);
     const { data: nurseRows } = await supabase.from('profiles').select('*').eq('role', 'nurse').order('created_at', { ascending: false });
     setNurses(nurseRows || []);
+    const { data: acct } = await supabase.rpc('admin_accounts');
+    setAccounts(acct);
+    const { data: svc } = await supabase.from('services').select('*').order('name');
+    setServices(svc || []);
     const { data: ratingRows } = await supabase.rpc('nurse_ratings');
     const map = {};
     (ratingRows || []).forEach((r) => { map[r.user_id] = [r.avg_rating, r.ratings_count]; });
@@ -260,6 +315,33 @@ export default function App() {
 
   async function act(kind, row) {
     setNotice('');
+    if (kind === 'collected') {
+      await supabase.rpc('admin_mark_collected', { p_id: row.id, p_value: !row.collected_at });
+      load();
+      return;
+    }
+    if (kind === 'paid') {
+      await supabase.rpc('admin_mark_paid', { p_id: row.id, p_value: !row.paid_nurse_at });
+      load();
+      return;
+    }
+    if (kind === 'service') {
+      const price = prompt('السعر بالجنيه', row.price ?? 0);
+      if (price === null) return;
+      const share = prompt('نصيب الممرض (% أو مبلغ)', row.nurse_share_value ?? 0);
+      if (share === null) return;
+      const active = confirm('متاحة للحجز؟ اضغط موافق لو أيوه');
+      await supabase.rpc('admin_upsert_service', {
+        p_id: row.id,
+        p_name: row.name,
+        p_price: Number(price) || 0,
+        p_share_type: row.nurse_share_type || 'percent',
+        p_share_value: Number(share) || 0,
+        p_active: active,
+      });
+      load();
+      return;
+    }
     if (kind === 'approve' || kind === 'suspend') {
       const status = kind === 'approve' ? 'approved' : 'suspended';
       if (!confirm(kind === 'approve' ? 'تقبل الممرض؟' : 'توقف الممرض؟')) return;
@@ -300,6 +382,7 @@ export default function App() {
           <button className={tab === 'dashboard' ? 'on' : ''} onClick={() => setTab('dashboard')}>لوحة التحكم</button>
           <button className={tab === 'requests' ? 'on' : ''} onClick={() => setTab('requests')}>الطلبات</button>
           <button className={tab === 'nurses' ? 'on' : ''} onClick={() => setTab('nurses')}>الممرضين</button>
+          <button className={tab === 'accounts' ? 'on' : ''} onClick={() => setTab('accounts')}>الحسابات</button>
           <button onClick={() => supabase.auth.signOut()}>خروج</button>
         </nav>
       </header>
@@ -309,6 +392,7 @@ export default function App() {
         {tab === 'dashboard' && <Dashboard data={dash} />}
         {tab === 'requests' && <Requests rows={requests} onAction={act} />}
         {tab === 'nurses' && <Nurses rows={nurses} stats={stats} onAction={act} />}
+        {tab === 'accounts' && <Accounts data={accounts} services={services} onAction={act} />}
       </main>
     </div>
   );

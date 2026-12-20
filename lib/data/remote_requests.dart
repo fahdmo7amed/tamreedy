@@ -284,6 +284,76 @@ class RemoteRequests {
     }
   }
 
+  /// الخدمات وأسعارها.
+  Future<List<Map<String, dynamic>>> services() async {
+    try {
+      final dynamic rows = await _db
+          .from('services')
+          .select()
+          .order('name', ascending: true);
+      return (rows as List<dynamic>)
+          .map((dynamic r) => Map<String, dynamic>.from(r as Map))
+          .toList(growable: false);
+    } catch (_) {
+      return const <Map<String, dynamic>>[];
+    }
+  }
+
+  Future<bool> adminUpsertService({
+    String? id,
+    required String name,
+    required double price,
+    required String shareType,
+    required double shareValue,
+    required bool active,
+  }) async {
+    try {
+      final dynamic res = await _db.rpc('admin_upsert_service', params: <String, dynamic>{
+        'p_id': id,
+        'p_name': name,
+        'p_price': price,
+        'p_share_type': shareType,
+        'p_share_value': shareValue,
+        'p_active': active,
+      });
+      return res != null;
+    } catch (_) {
+      throw const BackendUnavailable('مش قادرين نحفظ الخدمة. جرب تاني.');
+    }
+  }
+
+  Future<bool> markCollected(String id, bool value) async {
+    final dynamic ok = await _db.rpc('admin_mark_collected',
+        params: <String, dynamic>{'p_id': id, 'p_value': value});
+    return ok == true;
+  }
+
+  Future<bool> markPaid(String id, bool value) async {
+    final dynamic ok = await _db
+        .rpc('admin_mark_paid', params: <String, dynamic>{'p_id': id, 'p_value': value});
+    return ok == true;
+  }
+
+  /// مستحقات الممرضة.
+  Future<Map<String, dynamic>?> myEarnings() async {
+    try {
+      final dynamic res = await _db.rpc('my_earnings');
+      return res is Map ? Map<String, dynamic>.from(res) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// لوحة الحسابات للمشرف.
+  Future<Map<String, dynamic>?> adminAccounts() async {
+    try {
+      final dynamic res = await _db.rpc('admin_accounts');
+      return res is Map ? Map<String, dynamic>.from(res) : null;
+    } catch (_) {
+      throw const BackendUnavailable('مش قادرين نجيب الحسابات. جرب تاني.');
+    }
+  }
+
   /// لوحة تحكم المشرف: كل الأرقام في نداء واحد.
   Future<Map<String, dynamic>?> adminDashboard() async {
     try {

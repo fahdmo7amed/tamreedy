@@ -7,6 +7,7 @@ import '../../data/catalog.dart';
 import '../../data/remote_requests.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/format.dart';
 import '../../widgets/common.dart';
 import '../admin/preview_screen.dart';
 import '../role_choice_screen.dart';
@@ -363,6 +364,77 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
           icon: Icons.lock_outline_rounded,
           onPressed: _changePassword,
         ),
+        if (!widget.adminMode) ...<Widget>[
+          const SizedBox(height: 16),
+          FutureBuilder<Map<String, dynamic>?>(
+            future: remote.myEarnings(),
+            builder: (BuildContext context, AsyncSnapshot<Map<String, dynamic>?> snapshot) {
+              final Map<String, dynamic>? e = snapshot.data;
+              final double total = ((e?['total'] as num?) ?? 0).toDouble();
+              final double paid = ((e?['paid'] as num?) ?? 0).toDouble();
+              final double due = ((e?['due'] as num?) ?? 0).toDouble();
+              final List<dynamic> visits = (e?['visits'] as List<dynamic>?) ?? <dynamic>[];
+              return AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        const Icon(Icons.account_balance_wallet_outlined,
+                            color: AppColors.goldDark, size: 20),
+                        const SizedBox(width: 8),
+                        Text('مستحقاتي', style: Theme.of(context).textTheme.titleMedium),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    InfoRow(label: 'إجمالي مستحقاتي', value: money(total)),
+                    InfoRow(label: 'اللي اتدفعلي', value: money(paid)),
+                    InfoRow(label: 'اللي لسه', value: money(due)),
+                    if (visits.isNotEmpty) ...<Widget>[
+                      const Divider(height: 20),
+                      ...visits.take(10).map((dynamic v) {
+                        final Map<String, dynamic> row = Map<String, dynamic>.from(v as Map);
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: Text(
+                                  '${row['service_type'] ?? ''} · ${row['governorate'] ?? ''}',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ),
+                              Text(
+                                money(((row['nurse_share_amount'] as num?) ?? 0).toDouble()),
+                                style: const TextStyle(
+                                  fontFamily: 'Cairo',
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.goldDark,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                row['paid_nurse_at'] == null ? 'لسه' : 'اتدفع',
+                                style: TextStyle(
+                                  fontFamily: 'Cairo',
+                                  fontSize: 10.5,
+                                  color: row['paid_nurse_at'] == null
+                                      ? AppColors.amber
+                                      : AppColors.green,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                    ],
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
         const SizedBox(height: 16),
         SecondaryButton(
           label: 'خروج من الحساب',

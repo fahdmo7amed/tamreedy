@@ -20,6 +20,35 @@ class ServicePickScreen extends StatefulWidget {
 class _ServicePickScreenState extends State<ServicePickScreen> {
   final RequestDraft _draft = RequestDraft();
   String? _selected;
+  final TextEditingController _search = TextEditingController();
+  String _category = 'الكل';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  List<String> get _categories {
+    final Set<String> set = <String>{'الكل'};
+    for (final ServiceItem s in kAllServices) {
+      set.add(s.category);
+    }
+    return set.toList(growable: false);
+  }
+
+  List<ServiceItem> get _visible {
+    final String q = _search.text.trim();
+    return kAllServices.where((ServiceItem s) {
+      if (_category != 'الكل' && s.category != _category) {
+        return false;
+      }
+      if (q.isEmpty) {
+        return true;
+      }
+      return s.name.contains(q) || s.description.contains(q);
+    }).toList(growable: false);
+  }
 
   @override
   void initState() {
@@ -49,8 +78,34 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
                   'اختار الخدمة، والسعر ظاهر قبل ما تأكد.',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
-                const SizedBox(height: 16),
-                ...kServices.map((ServiceItem service) {
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _search,
+                  onChanged: (String value) => setState(() {}),
+                  decoration: const InputDecoration(
+                    hintText: 'دوّر بالاسم — مثلاً CBC أو حقن',
+                    prefixIcon: Icon(Icons.search_rounded, size: 20),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  height: 38,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: _categories
+                        .map((String c) => Padding(
+                              padding: const EdgeInsets.only(left: 8),
+                              child: ChoiceChip(
+                                label: Text(c),
+                                selected: _category == c,
+                                onSelected: (_) => setState(() => _category = c),
+                              ),
+                            ))
+                        .toList(growable: false),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ..._visible.map((ServiceItem service) {
                   final bool selected = _selected == service.id;
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 12),
@@ -94,7 +149,9 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  '${money(service.price)} · ${service.minutes} دقيقة',
+                                  service.price == 0
+                                      ? 'السعر بيتحدد بعد المراجعة'
+                                      : '${money(service.price)} · ${service.minutes} دقيقة',
                                   style: const TextStyle(
                                     fontFamily: 'Cairo',
                                     fontSize: 12.5,
