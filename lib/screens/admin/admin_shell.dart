@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
 import '../nurse/requests_board_screen.dart';
+import '../staff/staff_account_screen.dart';
 import 'nurses_screen.dart';
 
 /// شاشة المشرف: الطلبات في كل المحافظات + إدارة الممرضين.
@@ -60,6 +61,7 @@ class _AdminShellState extends State<AdminShell> {
                 children: const <Widget>[
                   RequestsBoardScreen(adminMode: true, embedded: true),
                   NursesScreen(),
+                  StaffAccountScreen(adminMode: true),
                 ],
               ),
             ),
@@ -80,6 +82,11 @@ class _AdminShellState extends State<AdminShell> {
             icon: Icon(Icons.groups_outlined),
             selectedIcon: Icon(Icons.groups_rounded, color: AppColors.navy),
             label: 'الممرضين',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline_rounded),
+            selectedIcon: Icon(Icons.person_rounded, color: AppColors.navy),
+            label: 'حسابي',
           ),
         ],
       ),

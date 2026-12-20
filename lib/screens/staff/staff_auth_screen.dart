@@ -8,9 +8,12 @@ import '../../widgets/common.dart';
 
 /// تسجيل دخول الطاقم (مشرف/ممرض) أو تسجيل ممرض جديد.
 class StaffAuthScreen extends StatefulWidget {
-  const StaffAuthScreen({super.key, required this.onSignedIn});
+  const StaffAuthScreen({super.key, required this.onSignedIn, this.adminOnly = false});
 
   final VoidCallback onSignedIn;
+
+  /// باب المشرف: دخول بس، مفيش تسجيل حساب.
+  final bool adminOnly;
 
   @override
   State<StaffAuthScreen> createState() => _StaffAuthScreenState();
@@ -85,16 +88,22 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
       appBar: AppBar(
         backgroundColor: AppColors.cream,
         elevation: 0,
-        title: Text(_signUp ? 'تسجيل ممرض جديد' : 'دخول الطاقم'),
+        title: Text(widget.adminOnly
+            ? 'دخول المشرف'
+            : _signUp
+                ? 'تسجيل ممرض جديد'
+                : 'دخول الممرضين'),
       ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(22, 8, 22, 24),
           children: <Widget>[
             Text(
-              _signUp
-                  ? 'سجل بياناتك، والمشرف هيراجع الحساب ويوافق عليه.'
-                  : 'المشرف والممرض بيسجلوا دخول من هنا.',
+              widget.adminOnly
+                  ? 'باب المشرف: دخول بحساب المشرف بس.'
+                  : _signUp
+                      ? 'سجل بياناتك، والمشرف هيراجع الحساب ويوافق عليه.'
+                      : 'ممرض عندك حساب؟ سجل دخول. ممرض جديد؟ اعمل حساب وابعت للمشرف.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 16),
@@ -181,6 +190,7 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
                 ],
               ),
             ),
+            if (!widget.adminOnly) ...<Widget>[
             const SizedBox(height: 10),
             TextButton(
               onPressed: _busy
@@ -199,6 +209,7 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
                 ),
               ),
             ),
+            ],
           ],
         ),
       ),

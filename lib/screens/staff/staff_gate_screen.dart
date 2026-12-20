@@ -13,7 +13,10 @@ import 'staff_auth_screen.dart';
 /// بواب الطاقم: بيقرر يعرض تسجيل الدخول، ولا شاشة انتظار الموافقة،
 /// ولا شاشة المشرف، ولا شاشة الممرض.
 class StaffGateScreen extends StatefulWidget {
-  const StaffGateScreen({super.key});
+  const StaffGateScreen({super.key, this.adminOnly = false});
+
+  /// لو true: باب المشرف بس. أي حساب تاني بيخرج برسالة واضحة.
+  final bool adminOnly;
 
   @override
   State<StaffGateScreen> createState() => _StaffGateScreenState();
@@ -44,6 +47,32 @@ class _StaffGateScreenState extends State<StaffGateScreen> {
       final StaffProfile? profile = await state.remote.currentProfile();
       if (!mounted) {
         return;
+      }
+      if (profile != null) {
+        if (widget.adminOnly && !profile.isAdmin) {
+          await state.remote.signOut();
+          if (!mounted) {
+            return;
+          }
+          setState(() {
+            _profile = null;
+            _loading = false;
+            _error = 'الحساب ده مش حساب مشرف. ادخل من باب الممرضين.';
+          });
+          return;
+        }
+        if (!widget.adminOnly && profile.isAdmin) {
+          await state.remote.signOut();
+          if (!mounted) {
+            return;
+          }
+          setState(() {
+            _profile = null;
+            _loading = false;
+            _error = 'ده حساب مشرف. ادخل من باب المشرف.';
+          });
+          return;
+        }
       }
       if (profile != null && profile.isApproved && !profile.isAdmin && state.user == null) {
         // الممرض المعتمد بيكمل على شاشات التطبيق المحلية بنفس بياناته.
@@ -89,7 +118,7 @@ class _StaffGateScreenState extends State<StaffGateScreen> {
     final RemoteRequests remote = state.remote;
 
     if (!remote.isSignedIn) {
-      return StaffAuthScreen(onSignedIn: _load);
+      return StaffAuthScreen(onSignedIn: _load, adminOnly: widget.adminOnly);
     }
     if (_loading || _bridging) {
       return const Scaffold(
@@ -126,10 +155,10 @@ class _StaffGateScreenState extends State<StaffGateScreen> {
     if (profile == null) {
       return PendingApprovalScreen(profile: null, onSignOut: _signOut);
     }
-    if (profile.isAdmin) {
+    if (profile.isAdmin && widget.adminOnly) {
       return const AdminShell();
     }
-    if (profile.isApproved) {
+    if (profile.isApproved && !widget.adminOnly) {
       return const NurseShell();
     }
     return PendingApprovalScreen(profile: profile, onSignOut: _signOut);

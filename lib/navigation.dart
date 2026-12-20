@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
-import 'screens/admin/admin_screen.dart';
 import 'screens/client/client_shell.dart';
-import 'screens/nurse/nurse_shell.dart';
+import 'screens/staff/staff_gate_screen.dart';
 
 /// يفتح الشاشة الرئيسية حسب دور المستخدم.
 Future<void> openHome(BuildContext context, UserRole role) async {
@@ -13,10 +12,10 @@ Future<void> openHome(BuildContext context, UserRole role) async {
       target = const ClientShell();
       break;
     case UserRole.nurse:
-      target = const NurseShell();
+      target = const StaffGateScreen();
       break;
     case UserRole.admin:
-      target = const AdminScreen();
+      target = const StaffGateScreen(adminOnly: true);
       break;
   }
   await Navigator.of(context).pushAndRemoveUntil(

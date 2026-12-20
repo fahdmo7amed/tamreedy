@@ -49,9 +49,9 @@ class RoleChoiceScreen extends StatelessWidget {
               ),
               const Spacer(),
               TextButton(
-                onPressed: () => _openStaff(context),
+                onPressed: () => _openStaff(context, admin: true),
                 child: const Text(
-                  'دخول الإدارة',
+                  'دخول المشرف',
                   style: TextStyle(
                     fontFamily: 'Cairo',
                     fontSize: 12.5,
@@ -62,7 +62,7 @@ class RoleChoiceScreen extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               const Text(
-                'نسخة محلية: الحسابات والطلبات محفوظة على الجهاز ده بس.',
+                'الطلبات بتوصل للممرضين المعتمدين في محافظتك.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: AppColors.muted),
               ),
@@ -74,9 +74,11 @@ class RoleChoiceScreen extends StatelessWidget {
     );
   }
 
-  void _openStaff(BuildContext context) {
+  void _openStaff(BuildContext context, {bool admin = false}) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (BuildContext context) => const StaffGateScreen()),
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => StaffGateScreen(adminOnly: admin),
+      ),
     );
   }
 
