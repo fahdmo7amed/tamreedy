@@ -19,6 +19,14 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
+// lintVital بتاعت AGP بتقع على بعض إضافات Flutter (image_picker) وقت بناء
+// الـ release، والبناء بيفشل بسببها من غير أي مشكلة في الكود. بنقفلها.
+subprojects {
+    tasks.matching { it.name.contains("lintVital") }.configureEach {
+        enabled = false
+    }
+}
+
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
