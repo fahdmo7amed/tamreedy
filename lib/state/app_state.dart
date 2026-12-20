@@ -162,6 +162,8 @@ class AppState extends ChangeNotifier {
     required DateTime day,
     required String slot,
     String notes = '',
+    double? lat,
+    double? lng,
   }) async {
     final AppUser? current = user;
     if (current == null) {
@@ -200,6 +202,8 @@ class AppState extends ChangeNotifier {
         service: request.serviceName,
         notes: request.notes,
         governorate: request.governorate,
+        lat: lat,
+        lng: lng,
       );
       syncError = null;
     } on BackendUnavailable catch (error) {

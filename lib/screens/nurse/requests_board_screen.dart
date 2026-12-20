@@ -7,10 +7,11 @@ import '../../data/remote_requests.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/format.dart';
+import '../../utils/location.dart';
 import '../../widgets/common.dart';
 
-/// «الطلبات»: الممرض يشوف طلبات محافظته (وبعد ١٠ دقايق طلبات المحافظات
-/// المجاورة)، ويحجز الطلب. المشرف يشوف كل المحافظات مع فلتر.
+/// «الطلبات»: الممرض يشوف طلبات محافظته والمحافظات المجاورة، مرتبة
+/// بالأقرب لموقعه الحالي، ويحجز الطلب. المشرف يشوف كل المحافظات مع فلتر.
 class RequestsBoardScreen extends StatefulWidget {
   const RequestsBoardScreen({super.key, this.adminMode = false, this.embedded = false});
 
@@ -25,6 +26,61 @@ class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
   int _attempt = 0;
   String? _busyId;
   String _filter = '';
+  Fix? _fix;
+  String? _fixReason;
+  bool _locating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.adminMode) {
+      _locate();
+    }
+  }
+
+  Future<void> _locate() async {
+    if (_locating) {
+      return;
+    }
+    setState(() => _locating = true);
+    final FixResult result = await readFix();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _locating = false;
+      _fix = result.fix;
+      _fixReason = result.reason;
+    });
+  }
+
+  double? _km(SharedRequest request) {
+    final Fix? fix = _fix;
+    if (fix == null || request.lat == null || request.lng == null) {
+      return null;
+    }
+    return distanceKm(fix.lat, fix.lng, request.lat!, request.lng!);
+  }
+
+  /// الأقرب الأول. اللي ملهوش إحداثيات آخر القايمة.
+  List<SharedRequest> _sortedByDistance(List<SharedRequest> rows) {
+    final List<SharedRequest> copy = List<SharedRequest>.of(rows);
+    copy.sort((SharedRequest a, SharedRequest b) {
+      final double? da = _km(a);
+      final double? db = _km(b);
+      if (da == null && db == null) {
+        return b.createdAt.compareTo(a.createdAt);
+      }
+      if (da == null) {
+        return 1;
+      }
+      if (db == null) {
+        return -1;
+      }
+      return da.compareTo(db);
+    });
+    return copy;
+  }
 
   Future<void> _claim(SharedRequest request) async {
     final AppState state = AppScope.read(context);
@@ -86,6 +142,9 @@ class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
                 return const Center(child: CircularProgressIndicator(color: AppColors.gold));
               }
               List<SharedRequest> rows = snapshot.data ?? <SharedRequest>[];
+              if (!widget.adminMode) {
+                rows = _sortedByDistance(rows);
+              }
               if (widget.adminMode && _filter.isNotEmpty) {
                 rows = rows
                     .where((SharedRequest r) => r.governorate == _filter)
@@ -110,6 +169,7 @@ class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
                     admin: widget.adminMode,
                     mine: request.nurseId != null && request.nurseId == remote.session?.user.id,
                     busy: _busyId == request.id,
+                    distance: _km(request),
                     onClaim: () => _claim(request),
                     onMaps: () => _openMaps(request),
                   );
@@ -118,11 +178,20 @@ class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
             },
           );
 
+    final Widget list = (!widget.adminMode && _fix == null)
+        ? Column(
+            children: <Widget>[
+              _locationCard(),
+              Expanded(child: body),
+            ],
+          )
+        : body;
+
     if (widget.embedded) {
       return Column(
         children: <Widget>[
           if (widget.adminMode) _filterBar(),
-          Expanded(child: body),
+          Expanded(child: list),
         ],
       );
     }
@@ -142,7 +211,7 @@ class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
                     children: <Widget>[
                       Text('الطلبات', style: Theme.of(context).textTheme.headlineMedium),
                       Text(
-                        'محافظتك الأول، وبعد ١٠ دقايق المحافظات المجاورة',
+                        'الأقرب ليك الأول، ومحافظتك والمحافظات المجاورة',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
@@ -162,8 +231,63 @@ class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
             ),
           ),
           if (widget.adminMode) _filterBar(),
-          Expanded(child: body),
+          Expanded(child: list),
         ],
+      ),
+    );
+  }
+
+  /// كارت إذن الموقع: بيشرح إن الترتيب بالمحافظة لحد ما الإذن يتفتح.
+  Widget _locationCard() {
+    final String reason = _fixReason ?? '';
+    final String message;
+    if (_locating) {
+      message = 'بنجيب موقعك عشان نرتب الطلبات بالأقرب ليك…';
+    } else if (reason == 'service') {
+      message = 'خدمة الموقع مقفولة على الموبايل. الطلبات دلوقتي مرتبة بالمحافظة. افتح الموقع عشان نرتبها بالأقرب ليك.';
+    } else if (reason == 'deniedForever') {
+      message = 'إذن الموقع مرفوض. الطلبات مرتبة بالمحافظة. من إعدادات التطبيق تقدر تسمح بالموقع، وبعدها نرتبها بالأقرب ليك.';
+    } else {
+      message = 'مسموش لنا نعرف موقعك، فالطلبات مرتبة بالمحافظة. اسمح بالموقع عشان نرتبها بالأقرب ليك.';
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: AppCard(
+        color: AppColors.amberSoft,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                const Icon(Icons.location_off_outlined, color: AppColors.amber),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'الترتيب بالمحافظة',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(message, style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 10),
+            SecondaryButton(
+              label: reason == 'service' || reason == 'deniedForever'
+                  ? 'افتح إعدادات الموقع'
+                  : 'اسمح بالموقع',
+              icon: Icons.my_location_rounded,
+              onPressed: _locating
+                  ? null
+                  : () async {
+                      if (reason == 'service' || reason == 'deniedForever') {
+                        await openLocationSettingsFor(reason);
+                      }
+                      await _locate();
+                    },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -268,6 +392,7 @@ class _RequestCard extends StatelessWidget {
     required this.admin,
     required this.mine,
     required this.busy,
+    required this.distance,
     required this.onClaim,
     required this.onMaps,
   });
@@ -276,6 +401,7 @@ class _RequestCard extends StatelessWidget {
   final bool admin;
   final bool mine;
   final bool busy;
+  final double? distance;
   final VoidCallback onClaim;
   final VoidCallback onMaps;
 
@@ -300,6 +426,11 @@ class _RequestCard extends StatelessWidget {
           const SizedBox(height: 6),
           if (request.service.isNotEmpty) InfoRow(label: 'الخدمة', value: request.service),
           InfoRow(label: 'المحافظة', value: request.governorate),
+          if (!admin)
+            InfoRow(
+              label: 'المسافة',
+              value: distance == null ? 'المسافة غير معروفة' : kmLabel(distance!),
+            ),
           if (showDetails && request.phone.isNotEmpty)
             InfoRow(label: 'التليفون', value: request.phone),
           if (showDetails && request.address.isNotEmpty)

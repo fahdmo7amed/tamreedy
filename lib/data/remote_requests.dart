@@ -19,6 +19,8 @@ class SharedRequest {
     required this.governorate,
     required this.nurseId,
     required this.acceptedAt,
+    this.lat,
+    this.lng,
   });
 
   final String id;
@@ -33,6 +35,10 @@ class SharedRequest {
   final String governorate;
   final String? nurseId;
   final DateTime? acceptedAt;
+  final double? lat;
+  final double? lng;
+
+  bool get hasFix => lat != null && lng != null;
 
   bool get isPending => status == 'pending';
 
@@ -51,6 +57,8 @@ class SharedRequest {
       governorate: (row['governorate'] ?? '').toString(),
       nurseId: row['nurse_id']?.toString(),
       acceptedAt: DateTime.tryParse((row['accepted_at'] ?? '').toString())?.toLocal(),
+      lat: (row['lat'] as num?)?.toDouble(),
+      lng: (row['lng'] as num?)?.toDouble(),
     );
   }
 }
@@ -328,6 +336,8 @@ class RemoteRequests {
     required String service,
     required String notes,
     required String governorate,
+    double? lat,
+    double? lng,
   }) async {
     if (!_ready) {
       throw const BackendUnavailable(_notConfiguredMessage);
@@ -341,6 +351,8 @@ class RemoteRequests {
         'notes': notes,
         'status': 'pending',
         'governorate': governorate,
+        if (lat != null && lng != null) 'lat': lat,
+        if (lat != null && lng != null) 'lng': lng,
       });
     } catch (_) {
       throw const BackendUnavailable(_offlineMessage);

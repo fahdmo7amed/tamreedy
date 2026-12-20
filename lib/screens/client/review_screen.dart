@@ -5,6 +5,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/format.dart';
+import '../../utils/location.dart';
 import '../../widgets/common.dart';
 import 'draft.dart';
 import 'service_pick_screen.dart';
@@ -40,6 +41,12 @@ class _ReviewScreenState extends State<ReviewScreen> {
     }
 
     setState(() => _saving = true);
+    // بنحاول ناخد موقع المريض عشان الممرض يشوف المسافة. لو الإذن مرفوض،
+    // الطلب بيكمل عادي بالعنوان المكتوب.
+    final FixResult fix = await readFix();
+    if (!mounted) {
+      return;
+    }
     final AppState state = AppScope.read(context);
     final ServiceRequest request = await state.createRequest(
       service: service,
@@ -48,6 +55,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
       day: day,
       slot: slot,
       notes: _notes.text.trim(),
+      lat: fix.fix?.lat,
+      lng: fix.fix?.lng,
     );
     if (!mounted) {
       return;
