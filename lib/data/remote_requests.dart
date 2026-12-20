@@ -13,6 +13,7 @@ class PendingItem {
     required this.id,
     required this.governorate,
     required this.markaz,
+    required this.placeName,
     required this.service,
     required this.createdAt,
     required this.hasLocation,
@@ -22,6 +23,7 @@ class PendingItem {
   final String id;
   final String governorate;
   final String? markaz;
+  final String? placeName;
   final String service;
   final DateTime createdAt;
   final bool hasLocation;
@@ -32,6 +34,7 @@ class PendingItem {
       id: (row['id'] ?? '').toString(),
       governorate: (row['governorate'] ?? '').toString(),
       markaz: row['markaz']?.toString(),
+      placeName: row['place_name']?.toString(),
       service: (row['service_type'] ?? '').toString(),
       createdAt:
           DateTime.tryParse((row['created_at'] ?? '').toString())?.toLocal() ?? DateTime.now(),
@@ -56,6 +59,7 @@ class SharedRequest {
     required this.nurseId,
     required this.acceptedAt,
     this.markaz,
+    this.placeName,
     this.updatedAt,
     this.lat,
     this.lng,
@@ -72,6 +76,7 @@ class SharedRequest {
   final DateTime createdAt;
   final String governorate;
   final String? markaz;
+  final String? placeName;
   final DateTime? updatedAt;
   final String? nurseId;
   final DateTime? acceptedAt;
@@ -98,6 +103,7 @@ class SharedRequest {
           DateTime.tryParse((row['created_at'] ?? '').toString())?.toLocal() ?? DateTime.now(),
       governorate: (row['governorate'] ?? '').toString(),
       markaz: row['markaz']?.toString(),
+      placeName: row['place_name']?.toString(),
       updatedAt: DateTime.tryParse((row['updated_at'] ?? '').toString())?.toLocal(),
       nurseId: row['nurse_id']?.toString(),
       acceptedAt: DateTime.tryParse((row['accepted_at'] ?? '').toString())?.toLocal(),
@@ -484,6 +490,7 @@ class RemoteRequests {
         'phone': phone.trim(),
         'governorate': governorate,
         if (markaz != null && markaz.isNotEmpty) 'markaz': markaz,
+        if (placeName != null && placeName.isNotEmpty) 'place_name': placeName,
       });
     } on AuthException catch (error) {
       throw BackendUnavailable(_authMessage(error.message));
@@ -637,6 +644,7 @@ class RemoteRequests {
     required String notes,
     required String governorate,
     String? markaz,
+    String? placeName,
     double? lat,
     double? lng,
   }) async {
@@ -653,6 +661,7 @@ class RemoteRequests {
         'status': 'pending',
         'governorate': governorate,
         if (markaz != null && markaz.isNotEmpty) 'markaz': markaz,
+        if (placeName != null && placeName.isNotEmpty) 'place_name': placeName,
         if (lat != null && lng != null) 'lat': lat,
         if (lat != null && lng != null) 'lng': lng,
       });

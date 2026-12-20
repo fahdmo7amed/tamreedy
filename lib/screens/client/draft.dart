@@ -14,4 +14,5 @@ class RequestDraft {
 
   /// الموقع اللي المريض أكده على الخريطة في خطوة العنوان.
   LatLng? pin;
+  String? placeName;
 }

@@ -159,6 +159,7 @@ class AppState extends ChangeNotifier {
     required ServiceItem service,
     required String governorate,
     String? markaz,
+    String? placeName,
     required String address,
     required DateTime day,
     required String slot,
@@ -204,6 +205,7 @@ class AppState extends ChangeNotifier {
         notes: request.notes,
         governorate: request.governorate,
         markaz: markaz,
+        placeName: placeName,
         lat: lat,
         lng: lng,
       );

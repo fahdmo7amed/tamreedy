@@ -59,6 +59,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       service: service,
       governorate: governorate,
       markaz: widget.draft.markaz,
+      placeName: widget.draft.placeName,
       address: widget.draft.address,
       day: day,
       slot: slot,
@@ -175,7 +176,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   label: 'الموقع على الخريطة',
                   value: widget.draft.pin == null
                       ? 'لم يتم تحديد الموقع'
-                      : '${widget.draft.pin!.latitude.toStringAsFixed(5)}, ${widget.draft.pin!.longitude.toStringAsFixed(5)}',
+                      : (widget.draft.placeName ?? 'الموقع على الخريطة'),
                   icon: Icons.map_outlined,
                 ),
                 const SizedBox(height: 8),

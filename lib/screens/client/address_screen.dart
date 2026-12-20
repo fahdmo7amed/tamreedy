@@ -5,6 +5,7 @@ import '../../data/catalog.dart';
 import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/geocode.dart';
 import '../../widgets/common.dart';
 import '../../widgets/pickers.dart';
 import 'draft.dart';
@@ -54,7 +55,15 @@ class _AddressScreenState extends State<AddressScreen> {
       ),
     );
     if (picked != null && mounted) {
-      setState(() => widget.draft.pin = picked);
+      setState(() {
+        widget.draft.pin = picked;
+        widget.draft.placeName = null;
+      });
+      // اسم المكان من الإحداثيات. لو فشل، بنكمل بالعنوان المكتوب.
+      final String? name = await Geocoder.reverse(picked.latitude, picked.longitude);
+      if (mounted && name != null) {
+        setState(() => widget.draft.placeName = name);
+      }
     }
   }
 
@@ -174,7 +183,7 @@ class _AddressScreenState extends State<AddressScreen> {
                 Text(
                   widget.draft.pin == null
                       ? 'حدد البيت على الخريطة عشان الممرض يلاقيه بسرعة.'
-                      : 'الإحداثيات: ${widget.draft.pin!.latitude.toStringAsFixed(5)}, ${widget.draft.pin!.longitude.toStringAsFixed(5)}',
+                      : 'الموقع: ${widget.draft.placeName ?? 'الموقع على الخريطة'}',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 10),

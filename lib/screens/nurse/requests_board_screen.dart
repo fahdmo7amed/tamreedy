@@ -161,6 +161,12 @@ class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
               TextField(controller: address, decoration: const InputDecoration(labelText: 'العنوان')),
               TextField(controller: service, decoration: const InputDecoration(labelText: 'الخدمة')),
               TextField(controller: notes, decoration: const InputDecoration(labelText: 'ملاحظات')),
+              Text(
+                request.hasFix
+                    ? 'الإحداثيات: ${request.lat!.toStringAsFixed(5)}, ${request.lng!.toStringAsFixed(5)}'
+                    : 'الإحداثيات: مش محددة',
+                style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: AppColors.muted),
+              ),
               DropdownButtonFormField<String>(
                 value: governorate,
                 isExpanded: true,
@@ -344,7 +350,10 @@ class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
   }
 
   Future<void> _openMaps(SharedRequest request) async {
-    final String query = '${request.governorate} ${request.address}'.trim();
+    // الملاحة بالإحداثيات لو موجودة، وإلا بالعنوان المكتوب.
+    final String query = request.hasFix
+        ? '${request.lat},${request.lng}'
+        : '${request.governorate} ${request.markaz ?? ''} ${request.address}'.trim();
     final Uri uri = Uri.parse(
       'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(query)}',
     );
@@ -864,9 +873,11 @@ class _RequestCard extends StatelessWidget {
           if (request.service.isNotEmpty) InfoRow(label: 'الخدمة', value: request.service),
           InfoRow(
             label: 'المكان',
-            value: (request.markaz == null || request.markaz!.isEmpty)
-                ? request.governorate
-                : '${request.governorate} · ${request.markaz}',
+            value: (request.placeName != null && request.placeName!.isNotEmpty)
+                ? request.placeName!
+                : ((request.markaz == null || request.markaz!.isEmpty)
+                    ? request.governorate
+                    : '${request.governorate} · ${request.markaz}'),
           ),
           if (request.isEdited && showDetails)
             const InfoRow(label: 'ملاحظة', value: 'اتعدّل بواسطة المشرف'),
@@ -976,9 +987,11 @@ class _PendingCard extends StatelessWidget {
           if (item.service.isNotEmpty) InfoRow(label: 'الخدمة', value: item.service),
           InfoRow(
             label: 'المكان',
-            value: item.markaz == null || item.markaz!.isEmpty
-                ? item.governorate
-                : '${item.governorate} · ${item.markaz}',
+            value: (item.placeName != null && item.placeName!.isNotEmpty)
+                ? item.placeName!
+                : ((item.markaz == null || item.markaz!.isEmpty)
+                    ? item.governorate
+                    : '${item.governorate} · ${item.markaz}'),
           ),
           InfoRow(
             label: 'المسافة',
