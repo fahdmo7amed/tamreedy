@@ -1,6 +1,7 @@
 import 'package:latlong2/latlong.dart';
 
 import '../../data/catalog.dart';
+import '../../data/models.dart';
 
 /// المسودة اللي بتتبني خطوة بخطوة في مسار طلب الزيارة.
 class RequestDraft {
@@ -27,21 +28,4 @@ class RequestDraft {
   /// الموقع اللي المريض أكده على الخريطة في خطوة العنوان.
   LatLng? pin;
   String? placeName;
-}
-
-/// بند في الطلب: منتج بكمية.
-class DraftItem {
-  DraftItem({
-    required this.productId,
-    required this.name,
-    required this.unitPrice,
-    this.quantity = 1,
-  });
-
-  final String? productId;
-  final String name;
-  final double unitPrice;
-  int quantity;
-
-  double get lineTotal => unitPrice * quantity;
 }

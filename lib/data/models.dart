@@ -470,3 +470,20 @@ class Governorate {
         active: (json['active'] as bool?) ?? true,
       );
 }
+
+/// بند في الطلب: منتج بكمية.
+class DraftItem {
+  DraftItem({
+    required this.productId,
+    required this.name,
+    required this.unitPrice,
+    this.quantity = 1,
+  });
+
+  final String? productId;
+  final String name;
+  final double unitPrice;
+  int quantity;
+
+  double get lineTotal => unitPrice * quantity;
+}

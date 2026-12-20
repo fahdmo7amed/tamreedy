@@ -228,17 +228,15 @@ class AppState extends ChangeNotifier {
         preferredGender: preferredGender,
         paymentMethod: paymentMethod,
       );
-      await remote.sendItems(
-        request.id,
-        items
-            .map((DraftItem i) => <String, dynamic>{
-                  'product_id': i.productId,
-                  'name': i.name,
-                  'unit_price': i.unitPrice,
-                  'quantity': i.quantity,
-                })
-            .toList(growable: false),
-      );
+      final List<Map<String, dynamic>> itemRows = items
+          .map((DraftItem i) => <String, dynamic>{
+                'product_id': i.productId,
+                'name': i.name,
+                'unit_price': i.unitPrice,
+                'quantity': i.quantity,
+              })
+          .toList(growable: false);
+      await remote.sendItems(request.id, itemRows);
       syncError = null;
     } on BackendUnavailable catch (error) {
       syncError = error.message;
