@@ -214,6 +214,7 @@ class _NurseCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           InfoRow(label: 'المحافظة', value: nurse.governorate.isEmpty ? '—' : nurse.governorate),
+          _NurseDocs(nurse: nurse),
           InfoRow(label: 'التليفون', value: nurse.phone.isEmpty ? '—' : nurse.phone),
           InfoRow(label: 'الإيميل', value: nurse.email),
           InfoRow(label: 'اتسجل', value: dayLabelLong(nurse.createdAt)),
@@ -243,6 +244,127 @@ class _NurseCard extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+
+/// صور الكارنيه والبطاقة للممرض: بتتجاب بلينك موقّت عند الطلب.
+class _NurseDocs extends StatelessWidget {
+  const _NurseDocs({required this.nurse});
+
+  final StaffProfile nurse;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: _DocTile(
+              label: 'كارنيه التمريض',
+              path: nurse.idCardPath,
+              missingLabel: 'مفيش كارنيه',
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _DocTile(
+              label: 'بطاقة الرقم القومي',
+              path: nurse.nationalIdPath,
+              missingLabel: 'مفيش بطاقة',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DocTile extends StatelessWidget {
+  const _DocTile({required this.label, required this.path, required this.missingLabel});
+
+  final String label;
+  final String? path;
+  final String missingLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final String? clean = (path == null || path!.isEmpty) ? null : path;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          label,
+          style: const TextStyle(
+            fontFamily: 'Cairo',
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: AppColors.muted,
+          ),
+        ),
+        const SizedBox(height: 4),
+        if (clean == null)
+          Container(
+            height: 84,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.amberSoft,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              missingLabel,
+              style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: AppColors.amber),
+            ),
+          )
+        else
+          FutureBuilder<String?>(
+            future: AppScope.read(context).remote.signedUrl(clean),
+            builder: (BuildContext context, AsyncSnapshot<String?> snapshot) {
+              final String? url = snapshot.data;
+              if (url == null) {
+                return Container(
+                  height: 84,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: AppColors.cream,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.line),
+                  ),
+                  child: snapshot.connectionState == ConnectionState.waiting
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text(
+                          'مش قادرين نفتح الصورة',
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: AppColors.muted),
+                        ),
+                );
+              }
+              return ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.network(
+                  url,
+                  height: 84,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  errorBuilder: (BuildContext context, Object error, StackTrace? stack) => Container(
+                    height: 84,
+                    alignment: Alignment.center,
+                    color: AppColors.cream,
+                    child: const Text(
+                      'الصورة مش ظاهرة',
+                      style: TextStyle(fontFamily: 'Cairo', fontSize: 10, color: AppColors.muted),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+      ],
     );
   }
 }

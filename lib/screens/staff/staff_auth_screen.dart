@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../data/catalog.dart';
 import '../../data/remote_requests.dart';
@@ -28,6 +31,37 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
   bool _signUp = false;
   bool _busy = false;
   String? _error;
+  Uint8List? _idCardBytes;
+  Uint8List? _nationalIdBytes;
+
+  Future<void> _pickPhoto({required bool idCard}) async {
+    try {
+      final XFile? file = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 80,
+      );
+      if (file == null) {
+        return;
+      }
+      final Uint8List bytes = await file.readAsBytes();
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        if (idCard) {
+          _idCardBytes = bytes;
+        } else {
+          _nationalIdBytes = bytes;
+        }
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'مش قادرين نفتح الصور. جرب تاني.');
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -63,6 +97,24 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
           phone: _phone.text,
           governorate: _governorate!,
         );
+        // الصور بترفع بعد ما الحساب يتعمل. لو فشلت، الحساب بيفضل موجود
+        // والمشرف بيشوف إن مفيش صور.
+        final String? uid = remote.currentUserId;
+        if (uid != null && (_idCardBytes != null || _nationalIdBytes != null)) {
+          try {
+            final String? idPath = _idCardBytes == null
+                ? null
+                : await remote.uploadNurseImage(
+                    userId: uid, kind: 'id_card', bytes: _idCardBytes!);
+            final String? natPath = _nationalIdBytes == null
+                ? null
+                : await remote.uploadNurseImage(
+                    userId: uid, kind: 'national_id', bytes: _nationalIdBytes!);
+            await remote.setMyIds(idCardPath: idPath, nationalIdPath: natPath);
+          } on BackendUnavailable {
+            // الحساب اتعمل بالفعل؛ منعرضش خطأ قاتل.
+          }
+        }
       } else {
         await remote.signIn(email: _email.text, password: _password.text);
       }
@@ -161,6 +213,28 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
                           .toList(growable: false),
                       onChanged: (String? value) => setState(() => _governorate = value),
                     ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'صور مطلوبة للموافقة: كارنيه التمريض وبطاقة الرقم القومي. مفيش موافقة من غيرهم.',
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 11.5,
+                        height: 1.6,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    _PhotoSlot(
+                      label: 'كارنيه التمريض',
+                      bytes: _idCardBytes,
+                      onPick: _busy ? null : () => _pickPhoto(idCard: true),
+                    ),
+                    const SizedBox(height: 8),
+                    _PhotoSlot(
+                      label: 'بطاقة الرقم القومي',
+                      bytes: _nationalIdBytes,
+                      onPick: _busy ? null : () => _pickPhoto(idCard: false),
+                    ),
                   ],
                   if (_error != null) ...<Widget>[
                     const SizedBox(height: 12),
@@ -212,6 +286,79 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+
+/// خانة صورة واحدة: معاينة + زرار اختيار.
+class _PhotoSlot extends StatelessWidget {
+  const _PhotoSlot({required this.label, required this.bytes, required this.onPick});
+
+  final String label;
+  final Uint8List? bytes;
+  final VoidCallback? onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: AppColors.cream,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.line),
+      ),
+      child: Row(
+        children: <Widget>[
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox(
+              width: 52,
+              height: 52,
+              child: bytes == null
+                  ? const Icon(Icons.image_outlined, color: AppColors.muted)
+                  : Image.memory(bytes!, fit: BoxFit.cover),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.navy,
+                  ),
+                ),
+                Text(
+                  bytes == null ? 'لسه ما اترفعتش' : 'جاهزة',
+                  style: const TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 11,
+                    color: AppColors.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: onPick,
+            child: Text(
+              bytes == null ? 'اختار صورة' : 'تغيير',
+              style: const TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 12,
+                color: AppColors.goldDark,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'dart:typed_data';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
@@ -105,6 +107,8 @@ class StaffProfile {
     required this.phone,
     required this.governorate,
     required this.createdAt,
+    this.idCardPath,
+    this.nationalIdPath,
   });
 
   final String userId;
@@ -115,6 +119,11 @@ class StaffProfile {
   final String phone;
   final String governorate;
   final DateTime createdAt;
+  final String? idCardPath;
+  final String? nationalIdPath;
+
+  bool get hasIdCard => idCardPath != null && idCardPath!.isNotEmpty;
+  bool get hasNationalId => nationalIdPath != null && nationalIdPath!.isNotEmpty;
 
   bool get isAdmin => role == 'admin';
   bool get isApproved => status == 'approved';
@@ -131,6 +140,8 @@ class StaffProfile {
         governorate: (row['governorate'] ?? '').toString(),
         createdAt:
             DateTime.tryParse((row['created_at'] ?? '').toString())?.toLocal() ?? DateTime.now(),
+        idCardPath: row['id_card_path']?.toString(),
+        nationalIdPath: row['national_id_path']?.toString(),
       );
 }
 
@@ -203,6 +214,48 @@ class RemoteRequests {
   }
 
   /// تسجيل ممرض جديد: بيفتح حساب ويحط بروفايل بحالة pending.
+  String? get currentUserId => session?.user.id;
+
+  /// بيرفع صورة في فولدر الممرض نفسه (كارنيه أو بطاقة) ويرجع مسارها.
+  Future<String> uploadNurseImage({
+    required String userId,
+    required String kind,
+    required Uint8List bytes,
+  }) async {
+    final String path = '$userId/$kind.jpg';
+    try {
+      await _db.storage.from('nurse-ids').uploadBinary(
+            path,
+            bytes,
+            fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
+          );
+      return path;
+    } catch (_) {
+      throw const BackendUnavailable('مش قادرين نرفع الصورة. جرب تاني والنت أحسن.');
+    }
+  }
+
+  /// بيسجل مسار الصور على البروفايل من غير ما يقدر يغيّر حالته.
+  Future<void> setMyIds({String? idCardPath, String? nationalIdPath}) async {
+    try {
+      await _db.rpc('set_my_ids', params: <String, dynamic>{
+        'p_id_card': idCardPath,
+        'p_national_id': nationalIdPath,
+      });
+    } catch (_) {
+      throw const BackendUnavailable('الحساب اتعمل بس الصور ما اتسجلتش. جرب ترفعها تاني.');
+    }
+  }
+
+  /// لينك موقّت لصورة في المخزن الخاص (٥ دقايق).
+  Future<String?> signedUrl(String path, {int seconds = 300}) async {
+    try {
+      return await _db.storage.from('nurse-ids').createSignedUrl(path, seconds);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> signUp({
     required String email,
     required String password,

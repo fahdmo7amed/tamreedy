@@ -1,7 +1,7 @@
 name: tamreedy
 description: "تمريضي Tamreedy — تطبيق رعاية تمريضية منزلية. نسخة محلية بدون سيرفر."
 publish_to: 'none'
-version: 1.5.0+9
+version: 1.5.0+10
 
 environment:
   sdk: '>=3.5.0 <4.0.0'
@@ -23,6 +23,8 @@ dependencies:
   # خريطة تحديد الموقع للمريض (OpenStreetMap، بدون أي مفتاح)
   flutter_map: ^7.0.2
   latlong2: ^0.9.1
+  # صور الكارنيه والبطاقة عند تسجيل الممرض
+  image_picker: ^1.1.2
 
 dev_dependencies:
   flutter_test:
