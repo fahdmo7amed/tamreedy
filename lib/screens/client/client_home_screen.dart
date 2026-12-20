@@ -7,6 +7,7 @@ import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/format.dart';
 import '../../widgets/common.dart';
+import '../../widgets/version_label.dart';
 import 'products_catalog_screen.dart';
 import 'service_pick_screen.dart';
 import 'tracking_screen.dart';
@@ -246,6 +247,8 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
             ),
           ),
           const SizedBox(height: 18),
+          const Center(child: VersionLabel(small: true)),
+          const SizedBox(height: 6),
           Center(
             child: Text(
               'نسخة تجريبية محلية — البيانات على الجهاز ده بس.',

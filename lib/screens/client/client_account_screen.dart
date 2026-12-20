@@ -5,6 +5,7 @@ import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/format.dart';
 import '../../widgets/common.dart';
+import '../../widgets/version_label.dart';
 import '../role_choice_screen.dart';
 
 /// حساب العميل.
@@ -115,9 +116,7 @@ class ClientAccountScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
-          Center(
-            child: Text('الإصدار 1.0.0', style: Theme.of(context).textTheme.bodySmall),
-          ),
+          const Center(child: VersionLabel()),
         ],
       ),
     );

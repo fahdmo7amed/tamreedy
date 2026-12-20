@@ -42,7 +42,7 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
 
   /// الخدمات بتيجي من جدول services في قاعدة البيانات، والكتالوج المحلي fallback.
   List<ServiceItem> get _all =>
-      _remoteServices.isEmpty ? kAllServices : _remoteServices;
+      _remoteServices;
 
   Future<void> _loadServices() async {
     final RemoteRequests remote = AppScope.read(context).remote;
@@ -130,9 +130,6 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
       ));
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadServices());
-    if (_selected != null) {
-      _draft.service = serviceById(_selected!);
-    }
   }
 
   @override
