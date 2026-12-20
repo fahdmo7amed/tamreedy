@@ -490,7 +490,6 @@ class RemoteRequests {
         'phone': phone.trim(),
         'governorate': governorate,
         if (markaz != null && markaz.isNotEmpty) 'markaz': markaz,
-        if (placeName != null && placeName.isNotEmpty) 'place_name': placeName,
       });
     } on AuthException catch (error) {
       throw BackendUnavailable(_authMessage(error.message));

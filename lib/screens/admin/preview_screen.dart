@@ -16,6 +16,8 @@ class PreviewScreen extends StatefulWidget {
 class _PreviewScreenState extends State<PreviewScreen> {
   int _index = 0;
 
+  static void _noop() {}
+
   @override
   void initState() {
     super.initState();
@@ -74,7 +76,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
               child: IndexedStack(
                 index: _index,
                 children: const <Widget>[
-                  ClientHomeScreen(),
+                  ClientHomeScreen(onOpenOrders: _noop),
                   RequestsBoardScreen(embedded: true),
                 ],
               ),
