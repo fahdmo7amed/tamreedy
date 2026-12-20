@@ -69,7 +69,7 @@ language sql stable security definer set search_path = public as $$
     'uncollected', coalesce((select sum(service_price) from public.requests r where r.status in ('completed','done') and r.collected_at is null), 0),
     'by_payment', coalesce((
       select jsonb_object_agg(t.pm, t.total) from (
-        select r.payment_method as pm, sum(r.service_price) as total
+        select r.payment_method as pm, coalesce(sum(coalesce(r.service_price, 0)), 0) as total
         from public.requests r
         where r.status in ('completed','done')
         group by r.payment_method
@@ -79,7 +79,8 @@ language sql stable security definer set search_path = public as $$
       select jsonb_agg(x) from (
         select r.id, r.patient_name, r.service_type, r.governorate, r.markaz, r.nurse_name,
                r.created_at, r.service_price, r.nurse_share_amount, r.platform_share_amount,
-               r.collected_at, r.paid_nurse_at, r.payment_method
+               r.collected_at, r.paid_nurse_at, r.payment_method,
+               r.items_total, r.total_amount
         from public.requests r
         where r.status in ('completed','done')
         order by r.created_at desc limit 300

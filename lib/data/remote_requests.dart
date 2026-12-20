@@ -65,6 +65,10 @@ class SharedRequest {
     this.lng,
     this.preferredGender,
     this.paymentMethod,
+    this.suppliesNote,
+    this.itemsTotal,
+    this.servicePrice,
+    this.items,
   });
 
   final String id;
@@ -93,6 +97,12 @@ class SharedRequest {
 
   final String? preferredGender;
   final String? paymentMethod;
+  final String? suppliesNote;
+  final double? itemsTotal;
+  final double? servicePrice;
+
+  /// بنود الطلب (أدوية ومستلزمات) لما تتجاب من السيرفر.
+  final List<Map<String, dynamic>>? items;
 
   String get paymentMethodLabel => switch (paymentMethod) {
         'wallet' => 'محفظة موبايل',
@@ -129,6 +139,9 @@ class SharedRequest {
       lng: (row['lng'] as num?)?.toDouble(),
       preferredGender: row['preferred_gender']?.toString(),
       paymentMethod: row['payment_method']?.toString(),
+      suppliesNote: row['supplies_note']?.toString(),
+      itemsTotal: (row['items_total'] as num?)?.toDouble(),
+      servicePrice: (row['service_price'] as num?)?.toDouble(),
     );
   }
 }
@@ -533,6 +546,65 @@ class RemoteRequests {
     }
   }
 
+  /// كتالوج الأدوية والمستلزمات.
+  Future<List<Map<String, dynamic>>> products() async {
+    try {
+      final dynamic rows = await _db
+          .from('products')
+          .select()
+          .eq('active', true)
+          .order('category', ascending: true);
+      return (rows as List<dynamic>)
+          .map((dynamic r) => Map<String, dynamic>.from(r as Map))
+          .toList(growable: false);
+    } catch (_) {
+      return const <Map<String, dynamic>>[];
+    }
+  }
+
+  /// بنود الطلب (أدوية ومستلزمات).
+  Future<void> sendItems(String requestId, List<Map<String, dynamic>> items) async {
+    if (items.isEmpty) {
+      return;
+    }
+    final List<Map<String, dynamic>> rows = items
+        .map((Map<String, dynamic> i) => <String, dynamic>{
+              'request_id': requestId,
+              'product_id': i['product_id'],
+              'name': i['name'],
+              'unit_price': i['unit_price'],
+              'quantity': i['quantity'],
+            })
+        .toList(growable: false);
+    await _db.from('request_items').insert(rows);
+  }
+
+  Future<List<Map<String, dynamic>>> requestItems(String requestId) async {
+    try {
+      final dynamic rows = await _db
+          .rpc('request_items_list', params: <String, dynamic>{'p_id': requestId});
+      if (rows is List) {
+        return rows
+            .map((dynamic r) => Map<String, dynamic>.from(r as Map))
+            .toList(growable: false);
+      }
+      return const <Map<String, dynamic>>[];
+    } catch (_) {
+      return const <Map<String, dynamic>>[];
+    }
+  }
+
+  /// ملاحظة المستلزمات اللي المريض بيجيبها (الممرض بيكتبها على طلبه).
+  Future<bool> setSupplies(String id, String note) async {
+    try {
+      final dynamic ok = await _db.rpc('nurse_set_supplies',
+          params: <String, dynamic>{'p_id': id, 'p_note': note});
+      return ok == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// تقييم الزيارة: مرة واحدة، وبعد ما تخلص.
   Future<bool> rateRequest(String id, int rating, String? note) async {
     try {
@@ -752,6 +824,7 @@ class RemoteRequests {
 
   /// إرسال طلب جديد عشان الممرض يشوفه على أي جهاز تاني.
   Future<void> sendRequest({
+    required String id,
     required String patientName,
     required String phone,
     required String address,
@@ -770,6 +843,7 @@ class RemoteRequests {
     }
     try {
       await _db.from('requests').insert(<String, dynamic>{
+        'id': id,
         'patient_name': patientName,
         'phone': phone,
         'address': address,

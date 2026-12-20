@@ -7,6 +7,7 @@ import '../../theme/app_colors.dart';
 import '../../utils/format.dart';
 import '../../widgets/common.dart';
 import 'address_screen.dart';
+import 'products_screen.dart';
 import 'draft.dart';
 
 /// الخطوة ١: اختيار الخدمة.
@@ -225,7 +226,7 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
               Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   settings: const RouteSettings(name: 'address-step'),
-                  builder: (BuildContext context) => AddressScreen(draft: _draft),
+                  builder: (BuildContext context) => ProductsScreen(draft: _draft),
                 ),
               );
             },

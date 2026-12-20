@@ -75,6 +75,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       lng: pin?.longitude,
       preferredGender: widget.draft.preferredGender,
       paymentMethod: widget.draft.paymentMethod,
+      items: widget.draft.items,
     );
     if (!mounted) {
       return;
@@ -172,6 +173,68 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   label: 'المدة',
                   value: '${service?.minutes ?? 0} دقيقة',
                   icon: Icons.timer_outlined,
+                ),
+                if (widget.draft.items.isNotEmpty) ...<Widget>[
+                  const Divider(height: 22),
+                  ...widget.draft.items.map((DraftItem item) => Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Row(
+                          children: <Widget>[
+                            Expanded(
+                              child: Text(
+                                '${item.name} × ${item.quantity}',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                            Text(
+                              money(item.lineTotal),
+                              style: const TextStyle(
+                                fontFamily: 'Cairo',
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )),
+                  const Divider(height: 18),
+                  Row(
+                    children: <Widget>[
+                      const Expanded(
+                        child: Text(
+                          'الإجمالي',
+                          style: TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        money((service?.price ?? 0) + widget.draft.itemsTotal),
+                        style: const TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.goldDark,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    widget.draft.items.isEmpty
+                        ? 'السعر للخدمة فقط — الأدوية والمستلزمات على المريض.'
+                        : 'السعر يشمل الخدمة والمستلزمات المطلوبة — أي أدوية إضافية على المريض.',
+                    style: const TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 11.5,
+                      color: AppColors.muted,
+                      height: 1.6,
+                    ),
+                  ),
                 ),
               ],
             ),

@@ -155,6 +155,18 @@ class AppState extends ChangeNotifier {
   // طلبات العميل
   // ---------------------------------------------------------------------------
 
+  /// رقم طلب بصيغة UUID عشان يبقى هو نفسه رقم الطلب على السيرفر.
+  static String _newRequestId() {
+    final Random rnd = Random.secure();
+    final List<int> bytes = List<int>.generate(16, (_) => rnd.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    String hex(int b) => b.toRadixString(16).padLeft(2, '0');
+    final String h = bytes.map(hex).join();
+    return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-'
+        '${h.substring(16, 20)}-${h.substring(20)}';
+  }
+
   Future<ServiceRequest> createRequest({
     required ServiceItem service,
     required String governorate,
@@ -168,6 +180,7 @@ class AppState extends ChangeNotifier {
     double? lng,
     String preferredGender = 'any',
     String paymentMethod = 'cash',
+    List<DraftItem> items = const <DraftItem>[],
   }) async {
     final AppUser? current = user;
     if (current == null) {
@@ -175,7 +188,7 @@ class AppState extends ChangeNotifier {
     }
     final DateTime now = DateTime.now();
     final ServiceRequest request = ServiceRequest(
-      id: 'req-${now.microsecondsSinceEpoch}',
+      id: _newRequestId(),
       clientId: current.id,
       clientName: current.name,
       clientPhone: current.phone,
@@ -201,6 +214,7 @@ class AppState extends ChangeNotifier {
     // لو النت قطع، الطلب بيفضل محفوظ على الجهاز وبنعرض رسالة عربية.
     try {
       await remote.sendRequest(
+        id: request.id,
         patientName: request.clientName,
         phone: request.clientPhone,
         address: request.address,
@@ -213,6 +227,17 @@ class AppState extends ChangeNotifier {
         lng: lng,
         preferredGender: preferredGender,
         paymentMethod: paymentMethod,
+      );
+      await remote.sendItems(
+        request.id,
+        items
+            .map((DraftItem i) => <String, dynamic>{
+                  'product_id': i.productId,
+                  'name': i.name,
+                  'unit_price': i.unitPrice,
+                  'quantity': i.quantity,
+                })
+            .toList(growable: false),
       );
       syncError = null;
     } on BackendUnavailable catch (error) {

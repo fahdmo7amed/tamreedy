@@ -215,6 +215,11 @@ class _AdminAccountsScreenState extends State<AdminAccountsScreen> {
             ],
           ),
           const SizedBox(height: 16),
+          const Text(
+            'السعر للخدمة فقط — الأدوية والمستلزمات على المريض.',
+            style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, color: AppColors.muted, height: 1.6),
+          ),
+          const SizedBox(height: 12),
           SectionTitle(title: 'أسعار الخدمات'),
           ..._services.map((Map<String, dynamic> s) => Padding(
                 padding: const EdgeInsets.only(bottom: 8),

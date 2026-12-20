@@ -239,6 +239,54 @@ class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
     }
   }
 
+  /// المستلزمات اللي المريض بيجيبها — ملاحظة بس، مش بتتضاف على المبلغ.
+  Future<void> _supplies(SharedRequest request) async {
+    final TextEditingController note =
+        TextEditingController(text: request.suppliesNote ?? '');
+    final RemoteRequests remote = AppScope.read(context).remote;
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final bool? saved = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: const Text('مستلزمات مطلوبة'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const Text(
+              'اكتب اللي المريض يجيبه بنفسه (شاش، سرنجات، محلول…). ده مش بيتضاف على سعر الخدمة.',
+              style: TextStyle(fontFamily: 'Cairo', fontSize: 12, height: 1.6),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: note,
+              maxLines: 4,
+              decoration: const InputDecoration(hintText: 'مثال: شاش معقم، لاصق طبي، سرنجة ٥ سم'),
+            ),
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('حفظ'),
+          ),
+        ],
+      ),
+    );
+    if (saved != true) {
+      return;
+    }
+    final bool ok = await remote.setSupplies(request.id, note.text.trim());
+    messenger.showSnackBar(
+      SnackBar(content: Text(ok ? 'اتحفظ' : 'مش قادرين نحفظ دلوقتي')),
+    );
+    await _refresh();
+  }
+
   Future<void> _complete(SharedRequest request) async {
     if (PreviewMode.active) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -651,6 +699,7 @@ class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
                                   onComplete: request.status == 'accepted'
                                       ? () => _complete(request)
                                       : null,
+                                  onSupplies: () => _supplies(request),
                                 ),
                               )),
                         ],
@@ -850,6 +899,7 @@ class _RequestCard extends StatelessWidget {
     this.onDelete,
     this.onReopen,
     this.onEdit,
+    this.onSupplies,
   });
 
   final SharedRequest request;
@@ -863,6 +913,7 @@ class _RequestCard extends StatelessWidget {
   final VoidCallback? onDelete;
   final VoidCallback? onReopen;
   final VoidCallback? onEdit;
+  final VoidCallback? onSupplies;
 
   @override
   Widget build(BuildContext context) {
@@ -906,6 +957,78 @@ class _RequestCard extends StatelessWidget {
           if (showDetails && request.address.isNotEmpty)
             InfoRow(label: 'العنوان', value: request.address),
           if (request.notes.isNotEmpty) InfoRow(label: 'ملاحظات', value: request.notes),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(
+              (request.itemsTotal ?? 0) > 0
+                  ? 'السعر يشمل الخدمة والمستلزمات المطلوبة — أي أدوية إضافية على المريض.'
+                  : 'السعر للخدمة فقط — الأدوية والمستلزمات على المريض.',
+              style: const TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: AppColors.muted),
+            ),
+          ),
+          if ((request.itemsTotal ?? 0) > 0) ...<Widget>[
+            InfoRow(
+              label: 'الإجمالي',
+              value:
+                  '${money((request.servicePrice ?? 0) + (request.itemsTotal ?? 0))} (خدمة + مستلزمات)',
+            ),
+            const SizedBox(height: 4),
+            FutureBuilder<List<Map<String, dynamic>>>(
+              future: AppScope.read(context).remote.requestItems(request.id),
+              builder: (BuildContext context,
+                  AsyncSnapshot<List<Map<String, dynamic>>> snap) {
+                final List<Map<String, dynamic>> items =
+                    snap.data ?? const <Map<String, dynamic>>[];
+                if (items.isEmpty) {
+                  return const SizedBox.shrink();
+                }
+                return Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(top: 4, bottom: 6),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.cream,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      const Text(
+                        'المستلزمات اللي لازم تجيبها',
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.navy,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      ...items.map((Map<String, dynamic> i) => Text(
+                            '• ${i['name']} × ${i['quantity']}',
+                            style: const TextStyle(
+                              fontFamily: 'Cairo',
+                              fontSize: 11.5,
+                              height: 1.6,
+                            ),
+                          )),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
+          if (request.suppliesNote != null && request.suppliesNote!.isNotEmpty)
+            InfoRow(label: 'مستلزمات', value: request.suppliesNote!),
+          if (mine && !admin && onSupplies != null && !request.isPending) ...<Widget>[
+            const SizedBox(height: 8),
+            SecondaryButton(
+              label: request.suppliesNote == null || request.suppliesNote!.isEmpty
+                  ? 'اكتب مستلزمات مطلوبة'
+                  : 'تعديل المستلزمات',
+              icon: Icons.shopping_bag_outlined,
+              onPressed: onSupplies,
+            ),
+          ],
           InfoRow(
             label: 'وصل',
             value: '${dayLabelLong(request.createdAt)} · ${clockLabel(request.createdAt)}',

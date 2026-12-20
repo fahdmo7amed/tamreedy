@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../data/models.dart';
+import '../../data/remote_requests.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/format.dart';
@@ -36,8 +37,31 @@ class _TrackingScreenState extends State<TrackingScreen> {
     });
     // حالة الطلب على السيرفر: أول ما الممرض يعلّم «تمت الزيارة» بنسأل المريض
     // يقيّم. الاستدعاء ده شغال للجهاز اللي معاه رقم الطلب بس.
-    _statusTimer = Timer.periodic(const Duration(seconds: 15), (_) => _checkRating());
+    _statusTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      _checkRating();
+      _refreshSupplies();
+    });
+    _refreshSupplies();
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkRating());
+  }
+
+  String? _suppliesNote;
+  List<Map<String, dynamic>> _items = const <Map<String, dynamic>>[];
+
+  Future<void> _refreshSupplies() async {
+    final RemoteRequests remote = AppScope.read(context).remote;
+    final Map<String, dynamic>? row = await remote.requestStatus(widget.requestId);
+    final List<Map<String, dynamic>> items = await remote.requestItems(widget.requestId);
+    if (mounted && items.isNotEmpty && items.length != _items.length) {
+      setState(() => _items = items);
+    }
+    final String? note = row?['supplies_note']?.toString();
+    if (!mounted) {
+      return;
+    }
+    if ((note ?? '').isNotEmpty && note != _suppliesNote) {
+      setState(() => _suppliesNote = note);
+    }
   }
 
   Future<void> _checkRating() async {
@@ -201,6 +225,22 @@ class _TrackingScreenState extends State<TrackingScreen> {
                 const Divider(height: 22),
                 InfoRow(label: 'الخدمة', value: request.serviceName, icon: Icons.medical_services_outlined),
                 InfoRow(label: 'السعر', value: money(request.price), icon: Icons.payments_outlined),
+                if (_items.isNotEmpty)
+                  ..._items.map((Map<String, dynamic> i) => InfoRow(
+                        label: '${i['name']} × ${i['quantity']}',
+                        value: money(((i['line_total'] as num?) ?? 0).toDouble()),
+                        icon: Icons.shopping_bag_outlined,
+                      )),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    _items.isEmpty
+                        ? 'السعر للخدمة فقط — الأدوية والمستلزمات على المريض.'
+                        : 'السعر يشمل الخدمة والمستلزمات المطلوبة — أي أدوية إضافية على المريض.',
+                    style: const TextStyle(
+                        fontFamily: 'Cairo', fontSize: 11, color: AppColors.muted),
+                  ),
+                ),
                 InfoRow(label: 'المحافظة', value: request.governorate, icon: Icons.place_outlined),
                 InfoRow(label: 'العنوان', value: request.address, icon: Icons.home_outlined),
                 InfoRow(
@@ -210,6 +250,12 @@ class _TrackingScreenState extends State<TrackingScreen> {
                 ),
                 if (request.notes.isNotEmpty)
                   InfoRow(label: 'ملاحظات', value: request.notes, icon: Icons.sticky_note_2_outlined),
+                if (_suppliesNote != null && _suppliesNote!.isNotEmpty)
+                  InfoRow(
+                    label: 'مستلزمات مطلوبة',
+                    value: _suppliesNote!,
+                    icon: Icons.shopping_bag_outlined,
+                  ),
               ],
             ),
           ),

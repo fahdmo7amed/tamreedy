@@ -253,7 +253,8 @@ class _RequestsTab extends StatelessWidget {
                         children: <Widget>[
                           Expanded(
                             child: Text(
-                              '${request.clientName} · ${request.serviceName} · ${request.paymentMethodLabel}',
+                              '${request.clientName} · ${request.serviceName} · ${request.paymentMethodLabel}'
+                              '${request.itemsTotal > 0 ? ' · الإجمالي ${money(request.grandTotal)} (خدمة + مستلزمات)' : ''}',
                               style: const TextStyle(
                                 fontFamily: 'Cairo',
                                 fontSize: 13.5,

@@ -219,6 +219,7 @@ class ServiceRequest {
     required this.updatedAt,
     required this.notes,
     this.paymentMethod = 'cash',
+    this.itemsTotal = 0,
   });
 
   final String id;
@@ -246,6 +247,11 @@ class ServiceRequest {
 
   /// طريقة الدفع المسجلة على الطلب (تسجيل بس، مفيش بوابة دفع).
   final String paymentMethod;
+
+  /// إجمالي الأدوية والمستلزمات.
+  final double itemsTotal;
+
+  double get grandTotal => price + itemsTotal;
 
   String get paymentMethodLabel => switch (paymentMethod) {
         'wallet' => 'محفظة موبايل',
@@ -287,6 +293,7 @@ class ServiceRequest {
       updatedAt: updatedAt ?? this.updatedAt,
       notes: notes ?? this.notes,
       paymentMethod: paymentMethod,
+      itemsTotal: itemsTotal,
     );
   }
 
@@ -310,6 +317,7 @@ class ServiceRequest {
         'updatedAt': updatedAt.toIso8601String(),
         'notes': notes,
         'paymentMethod': paymentMethod,
+        'itemsTotal': itemsTotal,
       };
 
   factory ServiceRequest.fromJson(Map<String, dynamic> json) => ServiceRequest(
@@ -332,6 +340,7 @@ class ServiceRequest {
         updatedAt: DateTime.tryParse((json['updatedAt'] as String?) ?? '') ?? DateTime.now(),
         notes: (json['notes'] as String?) ?? '',
         paymentMethod: (json['paymentMethod'] as String?) ?? 'cash',
+        itemsTotal: (json['itemsTotal'] as num?)?.toDouble() ?? 0,
       );
 }
 

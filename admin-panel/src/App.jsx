@@ -74,7 +74,7 @@ function Dashboard({ data }) {
       <h2>آخر الطلبات</h2>
       <table>
         <thead>
-          <tr><th>المريض</th><th>المكان</th><th>الخدمة</th>
+          <tr><th>المريض</th><th>المكان</th><th>الخدمة</th><th>الإجمالي</th>
             <th>مين يجي</th><th>الدفع</th><th>الحالة</th></tr>
         </thead>
         <tbody>
@@ -83,6 +83,7 @@ function Dashboard({ data }) {
               <td>{r.patient_name || 'مريض'}</td>
               <td>{r.governorate}{r.markaz ? ` · ${r.markaz}` : ''}</td>
               <td>{r.service_type}</td>
+              <td>{r.total_amount ?? r.service_price ?? 0}</td>
               <td>{r.preferred_gender === 'male' ? 'ممرض' : r.preferred_gender === 'female' ? 'ممرضة' : 'أي حد'}</td>
               <td>{r.payment_method === 'wallet' ? 'محفظة' : r.payment_method === 'instapay' ? 'إنستا باي' : r.payment_method === 'visa' ? 'فيزا' : 'كاش'}</td>
               <td>{STATUS[r.status] || r.status}</td>
@@ -228,7 +229,7 @@ function Doc({ path, label }) {
   return url ? <a href={url} target="_blank" rel="noreferrer">{label}</a> : <span className="muted">…</span>;
 }
 
-function Accounts({ data, services, onAction }) {
+function Accounts({ data, services, products, onAction }) {
   if (!data) return <p className="muted">بنحمّل…</p>;
   return (
     <>
@@ -239,6 +240,7 @@ function Accounts({ data, services, onAction }) {
         <Stat label="مستحق للممرضين" value={data.owed_to_nurses} />
         <Stat label="لسه ما اتحصلش" value={data.uncollected} />
       </div>
+      <p className="muted">السعر للخدمة فقط — الأدوية والمستلزمات على المريض.</p>
       <h2>أسعار الخدمات</h2>
       <table>
         <thead><tr><th>الخدمة</th><th>السعر</th><th>نصيب الممرض</th><th>متاحة</th><th>إجراءات</th></tr></thead>
@@ -250,6 +252,22 @@ function Accounts({ data, services, onAction }) {
               <td>{s.nurse_share_type === 'fixed' ? `${s.nurse_share_value} جنيه` : `${s.nurse_share_value}%`}</td>
               <td>{s.active ? 'أيوه' : 'لأ'}</td>
               <td className="actions"><button onClick={() => onAction('service', s)}>تعديل</button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <h2>الأدوية والمستلزمات</h2>
+      <p className="muted">الأسعار قابلة للتعديل. <button onClick={() => onAction('product-new', {})}>إضافة بند</button></p>
+      <table>
+        <thead><tr><th>البند</th><th>الفئة</th><th>السعر</th><th>متاح</th><th>إجراءات</th></tr></thead>
+        <tbody>
+          {(products || []).map((p) => (
+            <tr key={p.id}>
+              <td>{p.name}</td>
+              <td>{p.category}</td>
+              <td>{p.price}</td>
+              <td>{p.active ? 'أيوه' : 'لأ'}</td>
+              <td className="actions"><button onClick={() => onAction('product', p)}>تعديل</button></td>
             </tr>
           ))}
         </tbody>
@@ -289,6 +307,7 @@ export default function App() {
   const [stats, setStats] = useState({});
   const [accounts, setAccounts] = useState(null);
   const [services, setServices] = useState([]);
+  const [products, setProducts] = useState([]);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -311,6 +330,8 @@ export default function App() {
     setAccounts(acct);
     const { data: svc } = await supabase.from('services').select('*').order('name');
     setServices(svc || []);
+    const { data: prods } = await supabase.from('products').select('*').order('category');
+    setProducts(prods || []);
     const { data: ratingRows } = await supabase.rpc('nurse_ratings');
     const map = {};
     (ratingRows || []).forEach((r) => { map[r.user_id] = [r.avg_rating, r.ratings_count]; });
@@ -330,6 +351,41 @@ export default function App() {
     }
     if (kind === 'paid') {
       await supabase.rpc('admin_mark_paid', { p_id: row.id, p_value: !row.paid_nurse_at });
+      load();
+      return;
+    }
+    if (kind === 'product') {
+      const price = prompt('سعر ' + row.name + ' بالجنيه', row.price ?? 0);
+      if (price === null) return;
+      await supabase.rpc('admin_upsert_product', {
+        p_id: row.id, p_name: row.name, p_category: row.category,
+        p_price: Number(price), p_active: row.active,
+      });
+      load();
+      return;
+    }
+    if (kind === 'product-new') {
+      const name = prompt('اسم البند الجديد');
+      if (!name) return;
+      const category = prompt('الفئة (أدوية / مستلزمات / محاليل / ضمادات)', 'مستلزمات');
+      const price = prompt('السعر بالجنيه', 0);
+      await supabase.rpc('admin_upsert_product', {
+        p_name: name, p_category: category || 'مستلزمات', p_price: Number(price || 0), p_active: true,
+      });
+      load();
+      return;
+    }
+    if (kind === 'items') {
+      const count = Number(prompt('عدد بنود الطلب', '0') || 0);
+      const items = [];
+      for (let i = 0; i < count; i += 1) {
+        const name = prompt('اسم البند ' + (i + 1));
+        if (!name) break;
+        const price = prompt('سعر الوحدة', 0);
+        const qty = prompt('الكمية', 1);
+        items.push({ name, unit_price: Number(price || 0), quantity: Number(qty || 1) });
+      }
+      await supabase.rpc('admin_set_request_items', { p_id: row.id, p_items: items });
       load();
       return;
     }
@@ -400,7 +456,7 @@ export default function App() {
         {tab === 'dashboard' && <Dashboard data={dash} />}
         {tab === 'requests' && <Requests rows={requests} onAction={act} />}
         {tab === 'nurses' && <Nurses rows={nurses} stats={stats} onAction={act} />}
-        {tab === 'accounts' && <Accounts data={accounts} services={services} onAction={act} />}
+        {tab === 'accounts' && <Accounts data={accounts} services={services} products={products} onAction={act} />}
       </main>
     </div>
   );
