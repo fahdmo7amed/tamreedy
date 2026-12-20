@@ -32,7 +32,7 @@ class RoleChoiceScreen extends StatelessWidget {
               ),
               const SizedBox(height: 26),
               _RoleCard(
-                title: 'أنا عميل',
+                title: 'أنا مريض',
                 subtitle: 'محتاج ممرض يجي البيت',
                 icon: Icons.person_outline_rounded,
                 filled: true,

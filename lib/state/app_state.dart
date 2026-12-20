@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../data/catalog.dart';
 import '../data/models.dart';
+import '../data/remote_requests.dart';
 import '../data/repository.dart';
 import '../utils/format.dart';
 
@@ -11,9 +12,15 @@ import '../utils/format.dart';
 ///
 /// كل شاشة بتقرأ من هنا، وكل تغيير بيمر على الـ repository وبعدها `refresh()`.
 class AppState extends ChangeNotifier {
-  AppState(this._repo);
+  AppState(this._repo, {RemoteRequests? remote}) : remote = remote ?? RemoteRequests();
 
   final AppRepository _repo;
+
+  /// السيرفر المشترك اللي بيوصل طلب المريض لممرض على جهاز تاني.
+  final RemoteRequests remote;
+
+  /// آخر رسالة خطأ من السيرفر (عربي)، أو null لو كل حاجة تمام.
+  String? syncError;
   final Random _random = Random();
 
   AppUser? user;
@@ -34,6 +41,7 @@ class AppState extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   Future<void> boot() async {
+    await remote.init();
     await _repo.init();
     user = await _repo.currentUser();
     await refresh();
@@ -181,8 +189,38 @@ class AppState extends ChangeNotifier {
       notes: notes,
     );
     final ServiceRequest saved = await _repo.createRequest(request);
+
+    // نسخة للسيرفر المشترك، عشان الممرض على جهاز تاني يشوفها.
+    // لو النت قطع، الطلب بيفضل محفوظ على الجهاز وبنعرض رسالة عربية.
+    try {
+      await remote.sendRequest(
+        patientName: request.clientName,
+        phone: request.clientPhone,
+        address: request.address,
+        service: request.serviceName,
+        notes: request.notes,
+      );
+      syncError = null;
+    } on BackendUnavailable catch (error) {
+      syncError = error.message;
+    }
+
     await refresh();
     return saved;
+  }
+
+  /// قبول طلب من شاشة «الطلبات» المشتركة.
+  Future<void> acceptShared(SharedRequest request) async {
+    final String nurseName = nurseProfile?.name ?? user?.name ?? 'ممرض';
+    try {
+      await remote.acceptRequest(request.id, nurseName);
+      syncError = null;
+    } on BackendUnavailable catch (error) {
+      syncError = error.message;
+      rethrow;
+    } finally {
+      notifyListeners();
+    }
   }
 
   Future<void> cancelRequest(ServiceRequest request) async {

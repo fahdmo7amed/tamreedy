@@ -40,12 +40,12 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: flutter build apk --release --target-platform android-arm,android-arm64
       - name: Name the APK
-        run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/tamreedy-release-signed-arm.apk
+        run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/tamreedy-1.1.0.apk
       - uses: actions/upload-artifact@v4
         with:
           name: tamreedy-apk-legacy-signed
-          path: build/app/outputs/flutter-apk/tamreedy-release-signed-arm.apk
-      - name: Attach APK to release v1.0.0
+          path: build/app/outputs/flutter-apk/tamreedy-1.1.0.apk
+      - name: Attach APK to release v1.1.0
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload v1.0.0 build/app/outputs/flutter-apk/tamreedy-release-signed-arm.apk --clobber
+        run: gh release upload v1.1.0 build/app/outputs/flutter-apk/tamreedy-1.1.0.apk --clobber
