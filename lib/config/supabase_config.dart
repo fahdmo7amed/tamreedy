@@ -10,8 +10,9 @@
 class SupabaseConfig {
   const SupabaseConfig._();
 
-  static const String url = 'PASTE_SUPABASE_URL_HERE';
-  static const String anonKey = 'PASTE_SUPABASE_ANON_KEY_HERE';
+  static const String url = 'https://bsmtghpzfmhrpzfvnugn.supabase.co';
+  static const String anonKey =
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJzbXRnaHB6Zm1ocnB6ZnZudWduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3Nzk2MjUsImV4cCI6MjExMzM1NTYyNX0.hchf2U3IJh1YsghXk7WOfsQPVIONxXo4o4hcC1Wx8Sg';
 
   /// true لما القيمتين يكونوا متغيرين فعلاً.
   static bool get isConfigured =>
