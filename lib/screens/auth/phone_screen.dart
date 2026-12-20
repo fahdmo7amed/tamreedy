@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/models.dart';
+import '../../utils/phone.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/common.dart';
 import 'code_screen.dart';
@@ -36,10 +37,12 @@ class _PhoneScreenState extends State<PhoneScreen> {
       setState(() => _error = 'اكتب اسمك الأول');
       return;
     }
-    if (digits.length < 10) {
-      setState(() => _error = 'رقم الموبايل لازم يكون ١١ رقم');
+    final String? phoneError = egyptianMobileError(_phone.text);
+    if (phoneError != null) {
+      setState(() => _error = phoneError);
       return;
     }
+    final String normalized = normalizeEgyptianMobile(_phone.text) ?? digits;
     setState(() => _error = null);
 
     Navigator.of(context).push(
@@ -47,7 +50,7 @@ class _PhoneScreenState extends State<PhoneScreen> {
         builder: (BuildContext context) => CodeScreen(
           role: widget.role,
           name: name,
-          phone: digits,
+          phone: normalized,
         ),
       ),
     );

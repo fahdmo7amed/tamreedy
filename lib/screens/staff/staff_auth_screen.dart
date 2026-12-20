@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../data/catalog.dart';
 import '../../data/remote_requests.dart';
 import '../../state/app_state.dart';
+import '../../utils/phone.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/common.dart';
 
@@ -93,6 +94,11 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
         setState(() => _error = 'اكتب اسمك وتليفونك واختار محافظتك ومركزك.');
         return;
       }
+      final String? phoneError = egyptianMobileError(_phone.text);
+      if (phoneError != null) {
+        setState(() => _error = phoneError);
+        return;
+      }
     }
     setState(() {
       _busy = true;
@@ -104,7 +110,7 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
           email: _email.text,
           password: _password.text,
           fullName: _name.text,
-          phone: _phone.text,
+          phone: normalizeEgyptianMobile(_phone.text) ?? _phone.text.trim(),
           governorate: _governorate!,
           markaz: _markaz,
         );
