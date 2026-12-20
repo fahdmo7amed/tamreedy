@@ -10,6 +10,7 @@ import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/format.dart';
 import '../../utils/location.dart';
+import '../../utils/preview.dart';
 import '../../widgets/common.dart';
 
 /// «الطلبات»: الممرض يشوف طلبات محافظته والمحافظات المجاورة، مرتبة
@@ -239,6 +240,12 @@ class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
   }
 
   Future<void> _complete(SharedRequest request) async {
+    if (PreviewMode.active) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('معاينة — مفيش زيارة بتتقفل.')),
+      );
+      return;
+    }
     final AppState state = AppScope.read(context);
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     setState(() => _busyId = request.id);
@@ -258,6 +265,12 @@ class _RequestsBoardScreenState extends State<RequestsBoardScreen> {
   }
 
   Future<void> _claimPending(PendingItem item) async {
+    if (PreviewMode.active) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('معاينة — مفيش طلب بيتربط بممرض.')),
+      );
+      return;
+    }
     final AppState state = AppScope.read(context);
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     setState(() => _busyId = item.id);

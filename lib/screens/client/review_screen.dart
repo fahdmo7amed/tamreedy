@@ -7,6 +7,7 @@ import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/format.dart';
 import '../../utils/location.dart';
+import '../../utils/preview.dart';
 import '../../widgets/common.dart';
 import 'draft.dart';
 import 'service_pick_screen.dart';
@@ -41,6 +42,12 @@ class _ReviewScreenState extends State<ReviewScreen> {
       return;
     }
 
+    if (PreviewMode.active) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('دي معاينة — مفيش طلب بيتحفظ.')),
+      );
+      return;
+    }
     setState(() => _saving = true);
     // الموقع اللي المريض أكده على الخريطة هو اللي بيتحفظ. لو لسه ما حددش،
     // بنحاول ناخد موقع الجهاز. لو الإذن مرفوض، الطلب بيكمل بالعنوان المكتوب.

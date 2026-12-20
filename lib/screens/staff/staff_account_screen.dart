@@ -8,6 +8,7 @@ import '../../data/remote_requests.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/common.dart';
+import '../admin/preview_screen.dart';
 import '../role_choice_screen.dart';
 
 /// «حسابي» للطاقم: صورة شخصية، بيانات الحساب، متوسط التقييم، وخروج.
@@ -333,6 +334,16 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
                 ),
               );
             },
+          ),
+        ],
+        if (widget.adminMode) ...<Widget>[
+          const SizedBox(height: 12),
+          SecondaryButton(
+            label: 'معاينة',
+            icon: Icons.visibility_outlined,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (BuildContext context) => const PreviewScreen()),
+            ),
           ),
         ],
         const SizedBox(height: 12),
