@@ -5,6 +5,7 @@ import '../../theme/app_colors.dart';
 import '../nurse/requests_board_screen.dart';
 import '../staff/staff_account_screen.dart';
 import 'admin_accounts_screen.dart';
+import 'admin_control_screen.dart';
 import 'admin_dashboard_screen.dart';
 import 'nurses_screen.dart';
 
@@ -55,6 +56,7 @@ class _AdminShellState extends State<AdminShell> {
                   const RequestsBoardScreen(adminMode: true, embedded: true),
                   const NursesScreen(),
                   const AdminAccountsScreen(),
+                  const AdminControlScreen(embedded: true),
                   const StaffAccountScreen(adminMode: true),
                 ],
               ),
@@ -86,6 +88,11 @@ class _AdminShellState extends State<AdminShell> {
             icon: Icon(Icons.account_balance_wallet_outlined),
             selectedIcon: Icon(Icons.account_balance_wallet_rounded, color: AppColors.navy),
             label: 'الحسابات',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.tune_rounded),
+            selectedIcon: Icon(Icons.tune_rounded, color: AppColors.navy),
+            label: 'التحكم',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline_rounded),

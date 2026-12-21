@@ -395,7 +395,10 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
               Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   settings: const RouteSettings(name: 'address-step'),
-                  builder: (BuildContext context) => ProductsScreen(draft: _draft),
+                  builder: (BuildContext context) =>
+                      AppScope.of(context).on('feature_supplies')
+                          ? ProductsScreen(draft: _draft)
+                          : AddressScreen(draft: _draft),
                 ),
               );
             },

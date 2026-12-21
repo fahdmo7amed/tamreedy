@@ -320,7 +320,11 @@ class _ReviewScreenState extends State<ReviewScreen> {
             ),
           ),
           const SizedBox(height: 6),
-          ..._paymentOptions.map((_PaymentOption option) {
+          ..._paymentOptions
+              .where((_PaymentOption option) =>
+                  AppScope.of(context).on('feature_payments') &&
+                  AppScope.of(context).on('pay_${option.key}'))
+              .map((_PaymentOption option) {
             final bool selected = widget.draft.paymentMethod == option.key;
             return Padding(
               padding: const EdgeInsets.only(bottom: 8),

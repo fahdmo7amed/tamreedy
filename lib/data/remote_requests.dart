@@ -550,6 +550,63 @@ class RemoteRequests {
     }
   }
 
+  /// إعدادات التطبيق (تتحكم فيها لوحة التحكم من غير بناء جديد).
+  Future<Map<String, dynamic>> appSettings() async {
+    try {
+      final dynamic res = await _db.rpc('app_settings_public');
+      if (res is Map) {
+        return Map<String, dynamic>.from(res);
+      }
+      return <String, dynamic>{};
+    } catch (_) {
+      return <String, dynamic>{};
+    }
+  }
+
+  /// إضافة/تعديل بند في كتالوج الأدوية.
+  Future<String?> adminUpsertProduct({
+    String? id,
+    required String name,
+    required String category,
+    required double price,
+    required bool active,
+  }) async {
+    try {
+      final dynamic res = await _db.rpc('admin_upsert_product', params: <String, dynamic>{
+        'p_id': id,
+        'p_name': name,
+        'p_category': category,
+        'p_price': price,
+        'p_active': active,
+      });
+      return res?.toString();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// كل المفاتيح للمشرف.
+  Future<List<Map<String, dynamic>>> adminSettings() async {
+    try {
+      final dynamic rows = await _db.from('app_settings').select();
+      return (rows as List<dynamic>)
+          .map((dynamic r) => Map<String, dynamic>.from(r as Map))
+          .toList(growable: false);
+    } catch (_) {
+      return const <Map<String, dynamic>>[];
+    }
+  }
+
+  Future<bool> adminSetSetting(String key, bool value) async {
+    try {
+      final dynamic ok = await _db.rpc('admin_set_setting',
+          params: <String, dynamic>{'p_key': key, 'p_value': value});
+      return ok == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// صف المريض في الداتابيز (بيتعمل من الجهاز، من غير باسورد ولا SMS).
   Future<void> savePatient(Map<String, dynamic> profile) async {
     try {

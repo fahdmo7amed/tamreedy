@@ -315,6 +315,79 @@ function Accounts({ data, services, products, onAction }) {
   );
 }
 
+const SWITCHES = [
+  ['section_nursing', 'قسم: تمريض عام'],
+  ['section_lab', 'قسم: تحاليل منزلية'],
+  ['section_elderly', 'قسم: رعاية كبار السن'],
+  ['section_products', 'قسم: الأدوية والأدوات'],
+  ['feature_rating', 'التقييم بعد الزيارة'],
+  ['feature_gender', 'تفضيل ممرض / ممرضة'],
+  ['feature_payments', 'طرق الدفع (المفتاح الرئيسي)'],
+  ['pay_cash', 'الدفع: كاش'],
+  ['pay_wallet', 'الدفع: محفظة موبايل'],
+  ['pay_instapay', 'الدفع: إنستا باي'],
+  ['pay_visa', 'الدفع: فيزا'],
+  ['feature_map', 'الخريطة والدبوس'],
+  ['feature_supplies', 'المستلزمات مع الطلب'],
+  ['feature_nurse_signup', 'تسجيل ممرضين جدد'],
+  ['maintenance', 'إيقاف الخدمة مؤقتًا (صيانة)'],
+];
+
+function Control({ settings, services, products, onAction }) {
+  return (
+    <>
+      <h2>المفاتيح</h2>
+      <table>
+        <thead><tr><th>المفتاح</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+        <tbody>
+          {SWITCHES.map(([key, label]) => (
+            <tr key={key}>
+              <td>{label}</td>
+              <td>{(settings[key] ?? true) ? 'مفتوح' : 'مقفول'}</td>
+              <td className="actions">
+                <button onClick={() => onAction('setting', { key })}>
+                  {(settings[key] ?? true) ? 'اقفل' : 'افتح'}
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <h2>خدمات</h2>
+      <table>
+        <thead><tr><th>الخدمة</th><th>القسم</th><th>السعر</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+        <tbody>
+          {services.map((s) => (
+            <tr key={s.id}>
+              <td>{s.name}</td>
+              <td>{s.section === 'lab' ? 'تحاليل' : s.section === 'elderly' ? 'كبار السن' : 'تمريض'}</td>
+              <td>{s.price}</td>
+              <td>{s.active ? 'مفتوح' : 'مقفول'}</td>
+              <td className="actions">
+                <button onClick={() => onAction('service', s)}>تعديل</button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <h2>أدوية وأدوات</h2>
+      <table>
+        <thead><tr><th>البند</th><th>السعر</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+        <tbody>
+          {products.map((p) => (
+            <tr key={p.id}>
+              <td>{p.name}</td>
+              <td>{p.price}</td>
+              <td>{p.active ? 'مفتوح' : 'مقفول'}</td>
+              <td className="actions"><button onClick={() => onAction('product', p)}>تعديل</button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
 export default function App() {
   const [session, setSession] = useState(null);
   const [tab, setTab] = useState('dashboard');
@@ -326,6 +399,7 @@ export default function App() {
   const [services, setServices] = useState([]);
   const [products, setProducts] = useState([]);
   const [patients, setPatients] = useState([]);
+  const [settings, setSettings] = useState({});
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -352,6 +426,10 @@ export default function App() {
     setProducts(prods || []);
     const { data: pts } = await supabase.rpc('admin_patients');
     setPatients(pts || []);
+    const { data: sets } = await supabase.from('app_settings').select('*');
+    const map = {};
+    (sets || []).forEach((r) => { map[r.key] = r.value === true || r.value === 'true'; });
+    setSettings(map);
     const { data: ratingRows } = await supabase.rpc('nurse_ratings');
     const map = {};
     (ratingRows || []).forEach((r) => { map[r.user_id] = [r.avg_rating, r.ratings_count]; });
@@ -371,6 +449,11 @@ export default function App() {
     }
     if (kind === 'paid') {
       await supabase.rpc('admin_mark_paid', { p_id: row.id, p_value: !row.paid_nurse_at });
+      load();
+      return;
+    }
+    if (kind === 'setting') {
+      await supabase.rpc('admin_set_setting', { p_key: row.key, p_value: !settings[row.key] });
       load();
       return;
     }
@@ -471,6 +554,7 @@ export default function App() {
           <button className={tab === 'requests' ? 'on' : ''} onClick={() => setTab('requests')}>الطلبات</button>
           <button className={tab === 'nurses' ? 'on' : ''} onClick={() => setTab('nurses')}>الممرضين</button>
           <button className={tab === 'accounts' ? 'on' : ''} onClick={() => setTab('accounts')}>الحسابات</button>
+          <button className={tab === 'control' ? 'on' : ''} onClick={() => setTab('control')}>التحكم</button>
           <button onClick={() => supabase.auth.signOut()}>خروج</button>
         </nav>
       </header>
@@ -481,6 +565,7 @@ export default function App() {
         {tab === 'requests' && <Requests rows={requests} onAction={act} />}
         {tab === 'nurses' && <Nurses rows={nurses} stats={stats} onAction={act} />}
         {tab === 'accounts' && <Accounts data={accounts} services={services} products={products} onAction={act} />}
+        {tab === 'control' && <Control settings={settings} services={services} products={products} onAction={act} />}
       </main>
     </div>
   );

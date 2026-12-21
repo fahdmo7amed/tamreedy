@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/models.dart';
+import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/common.dart';
 import 'auth/phone_screen.dart';
@@ -40,6 +41,7 @@ class RoleChoiceScreen extends StatelessWidget {
                 onTap: () => _openAuth(context, UserRole.client),
               ),
               const SizedBox(height: 14),
+              if (AppScope.of(context).on('feature_nurse_signup'))
               _RoleCard(
                 title: 'أنا ممرض',
                 subtitle: 'ممرض مرخّص وعايز تستقبل زيارات',

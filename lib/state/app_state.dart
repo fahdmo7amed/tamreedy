@@ -44,17 +44,34 @@ class AppState extends ChangeNotifier {
   final PatientProfileStore profileStore = PatientProfileStore();
   PatientProfile? patientProfile;
 
+  /// إعدادات التطبيق من لوحة التحكم.
+  Map<String, bool> settings = <String, bool>{};
+
+  /// هل المفتاح مفتوح؟ (الافتراضي مفتوح لو مش موجود)
+  bool on(String key) => settings[key] ?? true;
+
   Future<void> boot() async {
     await remote.init();
     await _repo.init();
     patientProfile = await profileStore.load();
+    await loadSettings();
     user = await _repo.currentUser();
     await refresh();
     ready = true;
     notifyListeners();
   }
 
+  Future<void> loadSettings() async {
+    final Map<String, dynamic> raw = await remote.appSettings();
+    settings = <String, bool>{
+      for (final MapEntry<String, dynamic> e in raw.entries)
+        e.key: e.value == true || e.value == 'true',
+    };
+    notifyListeners();
+  }
+
   Future<void> refresh() async {
+    await loadSettings();
     governorates = await _repo.governorates();
     nurses = await _repo.nurses();
     final AppUser? current = user;

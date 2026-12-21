@@ -245,6 +245,7 @@ class _AddressScreenState extends State<AddressScreen> {
               ],
             ),
           ),
+          if (AppScope.of(context).on('feature_gender')) ...<Widget>[
           const SizedBox(height: 16),
           const Text(
             'مين تحب يجي؟',
@@ -273,6 +274,7 @@ class _AddressScreenState extends State<AddressScreen> {
                 ),
             ],
           ),
+          ],
           const SizedBox(height: 16),
           const Text(
             'العنوان بالتفصيل',
@@ -294,6 +296,7 @@ class _AddressScreenState extends State<AddressScreen> {
               hintText: 'اسم الشارع، رقم العمارة، الدور، علامة مميزة',
             ),
           ),
+          if (AppScope.of(context).on('feature_map')) ...<Widget>[
           const SizedBox(height: 16),
           AppCard(
             child: Column(
@@ -327,6 +330,7 @@ class _AddressScreenState extends State<AddressScreen> {
               ],
             ),
           ),
+          ],
           const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.all(12),

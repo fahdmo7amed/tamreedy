@@ -186,6 +186,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
               crossAxisSpacing: 12,
               childAspectRatio: 1.05,
               children: <Widget>[
+                if (state.on('section_nursing'))
                 _CategoryCard(
                   icon: Icons.medical_services_outlined,
                   title: 'تمريض عام',
@@ -197,6 +198,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                     ),
                   ),
                 ),
+                if (state.on('section_lab'))
                 _CategoryCard(
                   icon: Icons.science_outlined,
                   title: 'تحاليل منزلية',
@@ -208,6 +210,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                     ),
                   ),
                 ),
+                if (state.on('section_elderly'))
                 _CategoryCard(
                   icon: Icons.elderly_outlined,
                   title: 'رعاية كبار السن',
@@ -219,6 +222,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                     ),
                   ),
                 ),
+                if (state.on('section_products'))
                 _CategoryCard(
                   icon: Icons.medication_outlined,
                   title: 'الأدوية والأدوات',
