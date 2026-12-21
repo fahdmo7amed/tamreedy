@@ -25,6 +25,8 @@ class AddressScreen extends StatefulWidget {
 
 class _AddressScreenState extends State<AddressScreen> {
   final TextEditingController _address = TextEditingController();
+  final TextEditingController _otherName = TextEditingController();
+  final TextEditingController _otherPhone = TextEditingController();
   String? _governorate;
   String? _markaz;
 
@@ -39,6 +41,8 @@ class _AddressScreenState extends State<AddressScreen> {
   @override
   void dispose() {
     _address.dispose();
+    _otherName.dispose();
+    _otherPhone.dispose();
     super.dispose();
   }
 
@@ -142,6 +146,47 @@ class _AddressScreenState extends State<AddressScreen> {
                       setState(() => _markaz = picked);
                     }
                   },
+          ),
+          const SizedBox(height: 16),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: widget.draft.forSomeoneElse,
+                  title: const Text(
+                    'طلب لشخص تاني',
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.navy,
+                    ),
+                  ),
+                  subtitle: const Text(
+                    'الاسم والتليفون للطلب ده بس، وبياناتك تفضل زي ما هي.',
+                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, color: AppColors.muted),
+                  ),
+                  onChanged: (bool value) => setState(() => widget.draft.forSomeoneElse = value),
+                ),
+                if (widget.draft.forSomeoneElse) ...<Widget>[
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _otherName,
+                    onChanged: (String value) => widget.draft.contactName = value,
+                    decoration: const InputDecoration(labelText: 'اسم الشخص'),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _otherPhone,
+                    keyboardType: TextInputType.phone,
+                    onChanged: (String value) => widget.draft.contactPhone = value,
+                    decoration: const InputDecoration(labelText: 'تليفونه'),
+                  ),
+                ],
+              ],
+            ),
           ),
           const SizedBox(height: 16),
           const Text(

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../data/catalog.dart';
 import '../../data/models.dart';
+import '../../data/patient_profile.dart';
 import '../../data/remote_requests.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
@@ -121,6 +123,19 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
   void initState() {
     super.initState();
     _selected = widget.initialServiceId;
+    // تعبئة من بيانات المريض المحفوظة على الجهاز.
+    final PatientProfile? saved = AppScope.read(context).patientProfile;
+    if (saved != null) {
+      _draft.governorate ??= saved.governorate;
+      _draft.markaz ??= saved.markaz;
+      if (_draft.address.isEmpty) {
+        _draft.address = saved.address ?? '';
+      }
+      if (_draft.pin == null && saved.pinLat != null && saved.pinLng != null) {
+        _draft.pin = LatLng(saved.pinLat!, saved.pinLng!);
+        _draft.placeName = saved.placeName;
+      }
+    }
     final Map<String, dynamic>? product = widget.initialProduct;
     if (product != null) {
       _draft.items.add(DraftItem(

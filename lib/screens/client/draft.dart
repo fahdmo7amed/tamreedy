@@ -19,6 +19,11 @@ class RequestDraft {
   /// طريقة الدفع (تسجيل بس).
   String paymentMethod = 'cash';
 
+  /// «طلب لشخص تاني»: اسم وتليفون مختلفين للطلب ده بس.
+  bool forSomeoneElse = false;
+  String contactName = '';
+  String contactPhone = '';
+
   /// أدوية ومستلزمات اختارها المريض مع الزيارة.
   List<DraftItem> items = <DraftItem>[];
 

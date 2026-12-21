@@ -550,6 +550,22 @@ class RemoteRequests {
     }
   }
 
+  /// صف المريض في الداتابيز (بيتعمل من الجهاز، من غير باسورد ولا SMS).
+  Future<void> savePatient(Map<String, dynamic> profile) async {
+    try {
+      await _db.rpc('save_patient', params: <String, dynamic>{
+        'p_device_id': profile['device_id'],
+        'p_name': profile['name'],
+        'p_phone': profile['phone'],
+        'p_governorate': profile['governorate'],
+        'p_markaz': profile['markaz'],
+        'p_address': profile['address'],
+      });
+    } catch (_) {
+      // أوفلاين: البيانات محفوظة على الجهاز وهتترفع مع أول طلب ناجح.
+    }
+  }
+
   /// كتالوج الأدوية والمستلزمات.
   Future<List<Map<String, dynamic>>> products() async {
     try {

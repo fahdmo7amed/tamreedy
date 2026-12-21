@@ -76,6 +76,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
       preferredGender: widget.draft.preferredGender,
       paymentMethod: widget.draft.paymentMethod,
       items: widget.draft.items,
+      contactName: widget.draft.forSomeoneElse ? widget.draft.contactName : null,
+      contactPhone: widget.draft.forSomeoneElse ? widget.draft.contactPhone : null,
     );
     if (!mounted) {
       return;

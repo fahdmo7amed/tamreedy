@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../data/catalog.dart';
 import '../data/models.dart';
 import '../data/remote_requests.dart';
+import '../data/patient_profile.dart';
 import '../data/repository.dart';
 import '../utils/format.dart';
 
@@ -40,9 +41,13 @@ class AppState extends ChangeNotifier {
   // تشغيل وتحديث
   // ---------------------------------------------------------------------------
 
+  final PatientProfileStore profileStore = PatientProfileStore();
+  PatientProfile? patientProfile;
+
   Future<void> boot() async {
     await remote.init();
     await _repo.init();
+    patientProfile = await profileStore.load();
     user = await _repo.currentUser();
     await refresh();
     ready = true;
@@ -103,6 +108,14 @@ class AppState extends ChangeNotifier {
     user = signed;
     await refresh();
     return signed;
+  }
+
+  /// تعديل بيانات المريض من «حسابي» (محلي + السيرفر).
+  Future<void> savePatientProfile(PatientProfile profile) async {
+    patientProfile = profile;
+    await profileStore.save(profile);
+    await remote.savePatient(profile.toJson());
+    notifyListeners();
   }
 
   Future<void> signOut() async {
@@ -181,6 +194,8 @@ class AppState extends ChangeNotifier {
     String preferredGender = 'any',
     String paymentMethod = 'cash',
     List<DraftItem> items = const <DraftItem>[],
+    String? contactName,
+    String? contactPhone,
   }) async {
     final AppUser? current = user;
     if (current == null) {
@@ -190,8 +205,12 @@ class AppState extends ChangeNotifier {
     final ServiceRequest request = ServiceRequest(
       id: _newRequestId(),
       clientId: current.id,
-      clientName: current.name,
-      clientPhone: current.phone,
+      clientName: (contactName != null && contactName.trim().isNotEmpty)
+          ? contactName.trim()
+          : current.name,
+      clientPhone: (contactPhone != null && contactPhone.trim().isNotEmpty)
+          ? contactPhone.trim()
+          : current.phone,
       serviceId: service.id,
       serviceName: service.name,
       price: service.price,
@@ -240,6 +259,24 @@ class AppState extends ChangeNotifier {
       syncError = null;
     } on BackendUnavailable catch (error) {
       syncError = error.message;
+    }
+
+    // نحفظ بيانات المريض على الجهاز عشان الطلبات الجاية تتعبى لوحدها.
+    if (contactName == null || contactName.trim().isEmpty) {
+      final PatientProfile profile = PatientProfile(
+        deviceId: patientProfile?.deviceId ?? PatientProfile.newDeviceId(),
+        name: saved.clientName,
+        phone: saved.clientPhone,
+        governorate: governorate,
+        markaz: markaz,
+        address: address,
+        pinLat: lat,
+        pinLng: lng,
+        placeName: placeName,
+      );
+      patientProfile = profile;
+      await profileStore.save(profile);
+      await remote.savePatient(profile.toJson());
     }
 
     await refresh();

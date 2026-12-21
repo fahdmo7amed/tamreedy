@@ -257,6 +257,22 @@ function Accounts({ data, services, products, onAction }) {
           ))}
         </tbody>
       </table>
+      <h2>المرضى</h2>
+      <table>
+        <thead><tr><th>الاسم</th><th>التليفون</th><th>المحافظة</th><th>المركز</th><th>عدد الطلبات</th><th>آخر طلب</th></tr></thead>
+        <tbody>
+          {(patients || []).map((p) => (
+            <tr key={p.id}>
+              <td>{p.name || '—'}</td>
+              <td>{p.phone || '—'}</td>
+              <td>{p.governorate || '—'}</td>
+              <td>{p.markaz || '—'}</td>
+              <td>{p.requests_count}</td>
+              <td>{p.last_at ? new Date(p.last_at).toLocaleDateString('ar-EG') : '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       <h2>الأدوية والمستلزمات</h2>
       <p className="muted">الأسعار قابلة للتعديل. <button onClick={() => onAction('product-new', {})}>إضافة بند</button></p>
       <table>
@@ -309,6 +325,7 @@ export default function App() {
   const [accounts, setAccounts] = useState(null);
   const [services, setServices] = useState([]);
   const [products, setProducts] = useState([]);
+  const [patients, setPatients] = useState([]);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -333,6 +350,8 @@ export default function App() {
     setServices(svc || []);
     const { data: prods } = await supabase.from('products').select('*').order('category');
     setProducts(prods || []);
+    const { data: pts } = await supabase.rpc('admin_patients');
+    setPatients(pts || []);
     const { data: ratingRows } = await supabase.rpc('nurse_ratings');
     const map = {};
     (ratingRows || []).forEach((r) => { map[r.user_id] = [r.avg_rating, r.ratings_count]; });
