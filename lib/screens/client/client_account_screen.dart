@@ -184,6 +184,13 @@ class ClientAccountScreen extends StatelessWidget {
     );
   }
 
+  List<String> _markazOptions(String? governorate) {
+    if (governorate == null) {
+      return const <String>[];
+    }
+    return kMarkazByGovernorate[governorate] ?? <String>[governorate];
+  }
+
   Future<void> _editDetails(BuildContext context, AppState state) async {
     final PatientProfile? saved = state.patientProfile;
     final TextEditingController name = TextEditingController(text: saved?.name ?? state.user?.name ?? '');
@@ -218,7 +225,7 @@ class ClientAccountScreen extends StatelessWidget {
                 initialValue: markaz,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'المركز'),
-                items: ((governorate == null ? <String>[] : (kMarkazByGovernorate[governorate] ?? <String>[governorate])))
+                items: _markazOptions(governorate)
                     .map((String g) => DropdownMenuItem<String>(value: g, child: Text(g)))
                     .toList(growable: false),
                 onChanged: (String? value) => markaz = value,

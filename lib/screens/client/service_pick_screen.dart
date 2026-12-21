@@ -50,7 +50,7 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
 
   /// لو الجهاز بعيد عن آخر عنوان بأكتر من كيلومتر، الموقع بيتحدّث تلقائيًا.
   Future<void> _maybeUpdateLocation() async {
-    final LatLng? savedPin = widget.draft.pin;
+    final LatLng? savedPin = _draft.pin;
     if (savedPin == null) {
       return;
     }
@@ -67,11 +67,11 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
       return;
     }
     setState(() {
-      widget.draft.previousPin = savedPin;
-      widget.draft.previousPlace = widget.draft.placeName;
-      widget.draft.pin = now;
-      widget.draft.placeName = null;
-      widget.draft.locationUpdated = true;
+      _draft.previousPin = savedPin;
+      _draft.previousPlace = _draft.placeName;
+      _draft.pin = now;
+      _draft.placeName = null;
+      _draft.locationUpdated = true;
     });
   }
 
