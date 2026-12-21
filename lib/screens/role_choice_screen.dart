@@ -6,6 +6,7 @@ import '../../theme/app_colors.dart';
 import '../../widgets/common.dart';
 import 'auth/phone_screen.dart';
 import 'staff/staff_gate_screen.dart';
+import '../../widgets/mint_background.dart';
 
 /// اختيار الدور: عميل / ممرض / الإدارة.
 class RoleChoiceScreen extends StatelessWidget {
@@ -13,8 +14,7 @@ class RoleChoiceScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.cream,
+    return MintScaffold(
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 22),

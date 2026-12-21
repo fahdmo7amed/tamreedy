@@ -29,7 +29,7 @@ class _ClientShellState extends State<ClientShell> {
     final AppState state = AppScope.of(context);
     if (state.on('maintenance') == false) {
       return Scaffold(
-        backgroundColor: AppColors.cream,
+        backgroundColor: const Color(0xFFDFF3EF),
         body: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(24),

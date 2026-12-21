@@ -14,6 +14,7 @@ import '../../widgets/common.dart';
 import 'address_screen.dart';
 import 'products_screen.dart';
 import 'draft.dart';
+import '../../widgets/mint_background.dart';
 
 /// الخطوة ١: اختيار الخدمة.
 class ServicePickScreen extends StatefulWidget {
@@ -197,8 +198,7 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.cream,
+    return MintScaffold(
       appBar: AppBar(title: const Text('اطلب زيارة')),
       body: Column(
         children: <Widget>[
@@ -528,8 +528,7 @@ class RequestStepScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.cream,
+    return MintScaffold(
       appBar: AppBar(title: Text(title)),
       body: Column(
         children: <Widget>[

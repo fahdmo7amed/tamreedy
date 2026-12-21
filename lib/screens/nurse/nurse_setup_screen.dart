@@ -7,6 +7,7 @@ import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/common.dart';
 import '../../widgets/pickers.dart';
+import '../../widgets/mint_background.dart';
 
 /// أول مرة للممرض: بياناته المهنية، وبعدها حسابه يستنى التوثيق.
 class NurseSetupScreen extends StatefulWidget {
@@ -67,8 +68,8 @@ class _NurseSetupScreenState extends State<NurseSetupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.cream,
+    return MintScaffold(
+        quiet: true,
       appBar: AppBar(title: const Text('بياناتك كممرض')),
       body: ScreenBody(
         padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),

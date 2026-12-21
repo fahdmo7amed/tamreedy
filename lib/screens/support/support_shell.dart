@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_colors.dart';
+import '../../widgets/mint_background.dart';
 import '../staff/staff_account_screen.dart';
 import 'support_requests_screen.dart';
 
@@ -18,8 +19,10 @@ class _SupportShellState extends State<SupportShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.cream,
-      body: SafeArea(
+      backgroundColor: const Color(0xFFEAF5F2),
+      body: MintBackground(
+        quiet: true,
+        child: SafeArea(
         bottom: false,
         child: Column(
           children: <Widget>[
@@ -46,6 +49,7 @@ class _SupportShellState extends State<SupportShell> {
               ),
             ),
           ],
+        ),
         ),
       ),
       bottomNavigationBar: NavigationBar(

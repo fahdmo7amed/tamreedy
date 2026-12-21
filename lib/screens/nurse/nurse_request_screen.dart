@@ -8,6 +8,7 @@ import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/format.dart';
 import '../../widgets/common.dart';
+import '../../widgets/mint_background.dart';
 
 /// تفاصيل الطلب عند الممرض: قبول، طريق، كود وصول، إنهاء.
 class NurseRequestScreen extends StatefulWidget {
@@ -142,8 +143,8 @@ class _NurseRequestScreenState extends State<NurseRequestScreen> {
     final ServiceRequest? request = _find(state);
 
     if (request == null) {
-      return Scaffold(
-        backgroundColor: AppColors.cream,
+      return MintScaffold(
+        quiet: true,
         appBar: AppBar(title: const Text('تفاصيل الطلب')),
         body: const Center(
           child: EmptyState(
@@ -155,8 +156,8 @@ class _NurseRequestScreenState extends State<NurseRequestScreen> {
       );
     }
 
-    return Scaffold(
-      backgroundColor: AppColors.cream,
+    return MintScaffold(
+        quiet: true,
       appBar: AppBar(title: const Text('تفاصيل الطلب')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),

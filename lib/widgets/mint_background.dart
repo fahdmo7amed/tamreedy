@@ -142,3 +142,33 @@ class _MedicalIconsPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _MedicalIconsPainter oldDelegate) => oldDelegate.quiet != quiet;
 }
+
+/// سكافولد جاهز بالخلفية النعناعية: بديل مباشر لـ Scaffold في شاشات المريض
+/// والممرض، عشان الخلفية تبقى في كل الشاشات مش في الإطار بس.
+class MintScaffold extends StatelessWidget {
+  const MintScaffold({
+    super.key,
+    required this.body,
+    this.appBar,
+    this.bottomNavigationBar,
+    this.quiet = false,
+    this.resizeToAvoidBottomInset,
+  });
+
+  final Widget body;
+  final PreferredSizeWidget? appBar;
+  final Widget? bottomNavigationBar;
+  final bool quiet;
+  final bool? resizeToAvoidBottomInset;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: quiet ? const Color(0xFFEAF5F2) : const Color(0xFFDFF3EF),
+      appBar: appBar,
+      bottomNavigationBar: bottomNavigationBar,
+      resizeToAvoidBottomInset: resizeToAvoidBottomInset,
+      body: MintBackground(quiet: quiet, child: body),
+    );
+  }
+}

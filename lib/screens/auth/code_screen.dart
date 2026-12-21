@@ -7,6 +7,7 @@ import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/common.dart';
 import '../nurse/nurse_setup_screen.dart';
+import '../../widgets/mint_background.dart';
 
 /// كود التحقق (٤ أرقام).
 class CodeScreen extends StatefulWidget {
@@ -72,8 +73,7 @@ class _CodeScreenState extends State<CodeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.cream,
+    return MintScaffold(
       appBar: AppBar(title: const Text('كود التحقق')),
       body: ScreenBody(
         padding: const EdgeInsets.fromLTRB(20, 26, 20, 24),

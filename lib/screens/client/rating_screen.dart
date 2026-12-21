@@ -6,6 +6,7 @@ import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/format.dart';
 import '../../widgets/common.dart';
+import '../../widgets/mint_background.dart';
 
 /// تقييم الزيارة بعد ما تخلص.
 class RatingScreen extends StatefulWidget {
@@ -54,8 +55,7 @@ class _RatingScreenState extends State<RatingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.cream,
+    return MintScaffold(
       appBar: AppBar(title: const Text('قيّم الزيارة')),
       body: ScreenBody(
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),

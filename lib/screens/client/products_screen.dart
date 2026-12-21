@@ -8,6 +8,7 @@ import '../../utils/format.dart';
 import '../../widgets/common.dart';
 import 'address_screen.dart';
 import 'draft.dart';
+import '../../widgets/mint_background.dart';
 
 /// خطوة اختيارية: أدوية ومستلزمات مع الزيارة.
 class ProductsScreen extends StatefulWidget {
@@ -110,8 +111,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
   @override
   Widget build(BuildContext context) {
     final double total = widget.draft.itemsTotal;
-    return Scaffold(
-      backgroundColor: AppColors.cream,
+    return MintScaffold(
       appBar: AppBar(title: const Text('أدوية ومستلزمات')),
       body: Column(
         children: <Widget>[

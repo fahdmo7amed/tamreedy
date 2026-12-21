@@ -6,6 +6,7 @@ import '../../theme/app_colors.dart';
 import '../../utils/format.dart';
 import '../../widgets/common.dart';
 import 'service_pick_screen.dart';
+import '../../widgets/mint_background.dart';
 
 /// كتالوج الأدوية والأدوات: بيتصفح بس، والطلب بيبدأ من هنا ببند مختار.
 class ProductsCatalogScreen extends StatefulWidget {
@@ -79,8 +80,7 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.cream,
+    return MintScaffold(
       appBar: AppBar(title: const Text('الأدوية والأدوات')),
       body: Column(
         children: <Widget>[

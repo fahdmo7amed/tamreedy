@@ -9,6 +9,7 @@ import '../../theme/app_colors.dart';
 import '../../utils/format.dart';
 import '../../widgets/common.dart';
 import 'rating_screen.dart';
+import '../../widgets/mint_background.dart';
 
 /// تتبّع الزيارة + كود الوصول.
 class TrackingScreen extends StatefulWidget {
@@ -191,15 +192,13 @@ class _TrackingScreenState extends State<TrackingScreen> {
     final ServiceRequest? request = _find(state);
 
     if (request == null) {
-      return Scaffold(
-        backgroundColor: AppColors.cream,
+      return MintScaffold(
         appBar: AppBar(title: const Text('تتبّع الزيارة')),
         body: const Center(child: CircularProgressIndicator(color: AppColors.gold)),
       );
     }
 
-    return Scaffold(
-      backgroundColor: AppColors.cream,
+    return MintScaffold(
       appBar: AppBar(title: const Text('تتبّع الزيارة')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),

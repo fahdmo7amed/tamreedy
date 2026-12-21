@@ -6,6 +6,7 @@ import '../../data/catalog.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/location.dart';
 import '../../widgets/common.dart';
+import '../../widgets/mint_background.dart';
 
 /// شاشة تحديد الموقع على الخريطة: الدبوس في نص الشاشة، المريض بيحرّك
 /// الخريطة تحته أو بيضغط على المكان، وبعدها «تأكيد الموقع».
@@ -65,10 +66,9 @@ class _MapPickScreenState extends State<MapPickScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.cream,
+    return MintScaffold(
       appBar: AppBar(
-        backgroundColor: AppColors.cream,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         title: const Text('حدد موقعك على الخريطة'),
       ),

@@ -6,6 +6,7 @@ import '../../utils/phone.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/common.dart';
 import 'code_screen.dart';
+import '../../widgets/mint_background.dart';
 
 /// تسجيل الدخول: الاسم + رقم الموبايل.
 class PhoneScreen extends StatefulWidget {
@@ -64,8 +65,7 @@ class _PhoneScreenState extends State<PhoneScreen> {
             ? 'دخول الإدارة'
             : 'تسجيل عميل';
 
-    return Scaffold(
-      backgroundColor: AppColors.cream,
+    return MintScaffold(
       appBar: AppBar(title: Text(roleTitle)),
       body: ScreenBody(
         padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
