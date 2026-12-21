@@ -19,6 +19,11 @@ class RequestDraft {
   /// طريقة الدفع (تسجيل بس).
   String paymentMethod = 'cash';
 
+  /// الموقع اتحدّث لأن الجهاز في مكان مختلف عن آخر عنوان.
+  bool locationUpdated = false;
+  LatLng? previousPin;
+  String? previousPlace;
+
   /// «طلب لشخص تاني»: اسم وتليفون مختلفين للطلب ده بس.
   bool forSomeoneElse = false;
   String contactName = '';

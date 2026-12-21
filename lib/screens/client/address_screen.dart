@@ -147,6 +147,39 @@ class _AddressScreenState extends State<AddressScreen> {
                     }
                   },
           ),
+          if (widget.draft.locationUpdated) ...<Widget>[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.goldSoft,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  const Text(
+                    'إنت في مكان مختلف عن آخر عنوان — الموقع اتحدّث',
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.goldDark,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  TextButton(
+                    onPressed: () => setState(() {
+                      widget.draft.pin = widget.draft.previousPin;
+                      widget.draft.placeName = widget.draft.previousPlace;
+                      widget.draft.locationUpdated = false;
+                    }),
+                    child: const Text('رجّع العنوان القديم'),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           AppCard(
             child: Column(

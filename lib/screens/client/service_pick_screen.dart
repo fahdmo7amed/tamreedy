@@ -8,6 +8,7 @@ import '../../data/remote_requests.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/format.dart';
+import '../../utils/location.dart';
 import '../../widgets/common.dart';
 import 'address_screen.dart';
 import 'products_screen.dart';
@@ -46,6 +47,33 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
   /// الخدمات بتيجي من جدول services في قاعدة البيانات، والكتالوج المحلي fallback.
   List<ServiceItem> get _all =>
       _remoteServices;
+
+  /// لو الجهاز بعيد عن آخر عنوان بأكتر من كيلومتر، الموقع بيتحدّث تلقائيًا.
+  Future<void> _maybeUpdateLocation() async {
+    final LatLng? savedPin = widget.draft.pin;
+    if (savedPin == null) {
+      return;
+    }
+    final FixResult fix = await readFix();
+    final Fix? current = fix.fix;
+    if (current == null || !mounted) {
+      // مفيش موقع: نسيب العنوان القديم من غير أي كلام.
+      return;
+    }
+    final LatLng now = LatLng(current.lat, current.lng);
+    final double meters =
+        const Distance().as(LengthUnit.Meter, savedPin, now);
+    if (meters <= 1000) {
+      return;
+    }
+    setState(() {
+      widget.draft.previousPin = savedPin;
+      widget.draft.previousPlace = widget.draft.placeName;
+      widget.draft.pin = now;
+      widget.draft.placeName = null;
+      widget.draft.locationUpdated = true;
+    });
+  }
 
   Future<void> _loadServices() async {
     final RemoteRequests remote = AppScope.read(context).remote;
@@ -145,7 +173,10 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
         quantity: ((product['quantity'] as num?) ?? 1).toInt(),
       ));
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadServices());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadServices();
+      _maybeUpdateLocation();
+    });
   }
 
   @override
