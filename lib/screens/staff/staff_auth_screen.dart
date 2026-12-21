@@ -337,10 +337,19 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
             TextButton(
               onPressed: _busy
                   ? null
-                  : () => setState(() {
+                  : () {
+                      final bool signupOpen = AppScope.of(context).on('feature_nurse_signup');
+                      if (!_signUp && !signupOpen) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('التسجيل مقفول مؤقتًا — كلم المشرف لو محتاج حساب جديد.')),
+                        );
+                        return;
+                      }
+                      setState(() {
                         _signUp = !_signUp;
                         _error = null;
-                      }),
+                      });
+                    },
               child: Text(
                 _signUp ? 'عندي حساب بالفعل — سجل دخول' : 'ممرض جديد؟ اعمل حساب',
                 style: const TextStyle(

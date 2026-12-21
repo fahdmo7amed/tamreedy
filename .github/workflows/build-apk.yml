@@ -53,7 +53,7 @@ jobs:
         with:
           name: tamreedy-apk
           path: build/app/outputs/flutter-apk/app-release.apk
-      - name: Publish ARM APK to release v1.9.3
+      - name: Publish ARM APK to release v1.9.4
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload v1.9.3 build/app/outputs/flutter-apk/app-arm-arm64-release.apk --clobber
+        run: gh release upload v1.9.4 build/app/outputs/flutter-apk/app-arm-arm64-release.apk --clobber

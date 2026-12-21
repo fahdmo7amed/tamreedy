@@ -41,10 +41,11 @@ class RoleChoiceScreen extends StatelessWidget {
                 onTap: () => _openAuth(context, UserRole.client),
               ),
               const SizedBox(height: 14),
-              if (AppScope.of(context).on('feature_nurse_signup'))
               _RoleCard(
                 title: 'أنا ممرض',
-                subtitle: 'ممرض مرخّص وعايز تستقبل زيارات',
+                subtitle: AppScope.of(context).on('feature_nurse_signup')
+                    ? 'ممرض مرخّص وعايز تستقبل زيارات'
+                    : 'التسجيل مقفول مؤقتًا — الدخول للحسابات القديمة شغال',
                 icon: Icons.medical_services_outlined,
                 filled: false,
                 onTap: () => _openStaff(context),

@@ -56,6 +56,12 @@ class AppState extends ChangeNotifier {
     patientProfile = await profileStore.load();
     await loadSettings();
     user = await _repo.currentUser();
+    // جلسة ممرض/مشرف محفوظة محليًا من غير جلسة سيرفر = جلسة قديمة (أو بيانات رجعت
+    // من نسخة احتياطية على جهاز تاني). بنمسحها عشان التطبيق يبدأ من اختيار الدور.
+    if (user != null && user!.role != UserRole.client && !remote.isSignedIn) {
+      await _repo.signOut();
+      user = null;
+    }
     await refresh();
     ready = true;
     notifyListeners();

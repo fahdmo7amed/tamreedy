@@ -3,10 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../data/remote_requests.dart';
 import '../navigation.dart';
 import '../state/app_state.dart';
 import '../theme/app_colors.dart';
+import 'admin/admin_shell.dart';
+import 'nurse/nurse_shell.dart';
 import 'role_choice_screen.dart';
+import 'staff/staff_gate_screen.dart';
+import 'staff/nurse_gender_gate.dart';
 
 /// شاشة البداية: الآية، وبعدها اختيار الدور.
 class SplashScreen extends StatefulWidget {
@@ -31,7 +36,7 @@ class _SplashScreenState extends State<SplashScreen> {
     super.dispose();
   }
 
-  void _next() {
+  Future<void> _next() async {
     if (!mounted) {
       return;
     }
@@ -39,11 +44,43 @@ class _SplashScreenState extends State<SplashScreen> {
     final AppUser? user = state.user;
     if (user != null) {
       openHome(context, user.role);
-    } else {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(builder: (BuildContext context) => const RoleChoiceScreen()),
-      );
+      return;
     }
+    // مفيش مستخدم محلي: لو فيه جلسة طاقم محفوظة على الجهاز، نروح على شاشة صاحبها.
+    if (state.remote.isSignedIn) {
+      final StaffProfile? profile = await state.remote.currentProfile();
+      if (!mounted) {
+        return;
+      }
+      if (profile != null && profile.isAdmin) {
+        _replace(const AdminShell());
+        return;
+      }
+      if (profile != null && profile.isApproved) {
+        if (profile.gender == null || profile.gender!.isEmpty) {
+          _replace(NurseGenderGate(onSaved: () => state.loadSettings()));
+          return;
+        }
+        _replace(const NurseShell());
+        return;
+      }
+      if (profile != null) {
+        // موقوف أو مستني موافقة: الشاشة بتاعت حالته.
+        _replace(const StaffGateScreen());
+        return;
+      }
+      await state.remote.signOut();
+    }
+    _replace(const RoleChoiceScreen());
+  }
+
+  void _replace(Widget screen) {
+    if (!mounted) {
+      return;
+    }
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(builder: (BuildContext context) => screen),
+    );
   }
 
   @override
