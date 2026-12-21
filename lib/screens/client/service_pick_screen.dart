@@ -8,6 +8,7 @@ import '../../data/remote_requests.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/format.dart';
+import '../../utils/geocode.dart';
 import '../../utils/location.dart';
 import '../../widgets/common.dart';
 import 'address_screen.dart';
@@ -66,12 +67,27 @@ class _ServicePickScreenState extends State<ServicePickScreen> {
     if (meters <= 1000) {
       return;
     }
+    // العنوان والمحافظة/المركز لازم يمشوا مع الموقع الجديد، وإلا بيبقى فيه عنوانين.
+    final String? place = await Geocoder.reverse(now.latitude, now.longitude);
+    if (!mounted) {
+      return;
+    }
+    final ({String? governorate, String? markaz}) resolved = resolvePlace(place);
     setState(() {
       _draft.previousPin = savedPin;
       _draft.previousPlace = _draft.placeName;
+      _draft.previousAddress = _draft.address;
+      _draft.previousGovernorate = _draft.governorate;
+      _draft.previousMarkaz = _draft.markaz;
       _draft.pin = now;
-      _draft.placeName = null;
+      _draft.placeName = place;
+      _draft.address = place ?? '';
+      if (resolved.governorate != null && resolved.governorate != _draft.governorate) {
+        _draft.governorate = resolved.governorate;
+        _draft.markaz = resolved.markaz;
+      }
       _draft.locationUpdated = true;
+      _draft.destinationConfirmed = false;
     });
   }
 

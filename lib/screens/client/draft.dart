@@ -23,6 +23,15 @@ class RequestDraft {
   bool locationUpdated = false;
   LatLng? previousPin;
   String? previousPlace;
+  String previousAddress = '';
+  String? previousGovernorate;
+  String? previousMarkaz;
+
+  /// الوجهة اتأكدت مرة واحدة (عنوان + موقع متطابقين).
+  bool destinationConfirmed = false;
+
+  /// العنوان اللي اتأكد فعلاً — هو اللي بيتبعت للممرض.
+  String confirmedAddress = '';
 
   /// «طلب لشخص تاني»: اسم وتليفون مختلفين للطلب ده بس.
   bool forSomeoneElse = false;

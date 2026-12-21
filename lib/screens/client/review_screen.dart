@@ -33,12 +33,53 @@ class _ReviewScreenState extends State<ReviewScreen> {
     super.dispose();
   }
 
+  /// تأكيد الوجهة مرة واحدة: العنوان والموقع لازم يكونوا نفس الحاجة.
+  Future<bool> _confirmDestination() async {
+    final RequestDraft draft = widget.draft;
+    if (draft.destinationConfirmed) {
+      return true;
+    }
+    final bool? ok = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: const Text('المكان اللي هنروحه'),
+        content: Text(
+          draft.address.trim().isEmpty ? 'مفيش عنوان مكتوب — ارجع اكتب العنوان.' : draft.address,
+          style: const TextStyle(fontFamily: 'Cairo', height: 1.6),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('تعديل'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('تأكيد'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) {
+      return false;
+    }
+    draft.destinationConfirmed = true;
+    draft.confirmedAddress = draft.address.trim();
+    if (mounted) {
+      setState(() {});
+    }
+    return true;
+  }
+
   Future<void> _confirm() async {
     final ServiceItem? service = widget.draft.service;
     final DateTime? day = widget.draft.day;
     final String? slot = widget.draft.slot;
     final String? governorate = widget.draft.governorate;
     if (service == null || day == null || slot == null || governorate == null) {
+      return;
+    }
+    // لازم تأكيد الوجهة قبل الإرسال لو العنوان اتغيّر أو فاضي.
+    if (!await _confirmDestination()) {
       return;
     }
 
@@ -67,7 +108,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
       governorate: governorate,
       markaz: widget.draft.markaz,
       placeName: widget.draft.placeName,
-      address: widget.draft.address,
+      address: widget.draft.confirmedAddress.trim().isEmpty
+          ? widget.draft.address
+          : widget.draft.confirmedAddress,
       day: day,
       slot: slot,
       notes: _notes.text.trim(),

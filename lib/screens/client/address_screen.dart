@@ -66,16 +66,31 @@ class _AddressScreenState extends State<AddressScreen> {
       // اسم المكان من الإحداثيات. لو فشل، بنكمل بالعنوان المكتوب.
       final String? name = await Geocoder.reverse(picked.latitude, picked.longitude);
       if (mounted && name != null) {
-        setState(() => widget.draft.placeName = name);
+        final ({String? governorate, String? markaz}) resolved = resolvePlace(name);
+        setState(() {
+          widget.draft.placeName = name;
+          _address.text = name;
+          widget.draft.address = name;
+          if (resolved.governorate != null && resolved.governorate != _governorate) {
+            _governorate = resolved.governorate;
+            _markaz = resolved.markaz;
+          }
+          widget.draft.destinationConfirmed = false;
+        });
       }
     }
   }
 
   void _next() {
+    final String typed = _address.text.trim();
+    if (typed != widget.draft.confirmedAddress) {
+      // العنوان المكتوب اتغيّر بعد آخر تأكيد.
+      widget.draft.destinationConfirmed = false;
+    }
     widget.draft
       ..governorate = _governorate
       ..markaz = _markaz
-      ..address = _address.text.trim();
+      ..address = typed;
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (BuildContext context) => TimeScreen(draft: widget.draft)),
     );
@@ -172,7 +187,16 @@ class _AddressScreenState extends State<AddressScreen> {
                     onPressed: () => setState(() {
                       widget.draft.pin = widget.draft.previousPin;
                       widget.draft.placeName = widget.draft.previousPlace;
+                      _address.text = widget.draft.previousAddress;
+                      _governorate = widget.draft.previousGovernorate;
+                      _markaz = widget.draft.previousMarkaz;
+                      widget.draft.address = widget.draft.previousAddress;
+                      widget.draft.governorate = widget.draft.previousGovernorate;
+                      widget.draft.markaz = widget.draft.previousMarkaz;
                       widget.draft.locationUpdated = false;
+                      // مجموعة متسقة من نفس العنوان القديم.
+                      widget.draft.destinationConfirmed = true;
+                      widget.draft.confirmedAddress = widget.draft.previousAddress;
                     }),
                     child: const Text('رجّع العنوان القديم'),
                   ),
@@ -263,7 +287,9 @@ class _AddressScreenState extends State<AddressScreen> {
           TextField(
             controller: _address,
             maxLines: 3,
-            onChanged: (String value) => setState(() {}),
+            onChanged: (String value) => setState(() {
+              widget.draft.destinationConfirmed = false;
+            }),
             decoration: const InputDecoration(
               hintText: 'اسم الشارع، رقم العمارة، الدور، علامة مميزة',
             ),

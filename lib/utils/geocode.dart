@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import '../data/catalog.dart';
+
 import 'package:http/http.dart' as http;
 
 /// اسم مكان مقروء من الإحداثيات عن طريق Nominatim (OpenStreetMap).
@@ -89,4 +91,29 @@ class Geocoder {
     });
     return done.future;
   }
+}
+
+/// يحاول يستخرج المحافظة والمركز من اسم مكان راجع من الخريطة.
+/// بيرجع null لو مش عارف، عشان المريض يختار بنفسه بدل ما نخمّن.
+({String? governorate, String? markaz}) resolvePlace(String? name) {
+  if (name == null || name.isEmpty) {
+    return (governorate: null, markaz: null);
+  }
+  String? gov;
+  for (final String g in kGovernorates) {
+    if (name.contains(g)) {
+      gov = g;
+      break;
+    }
+  }
+  String? mz;
+  if (gov != null) {
+    for (final String m in (kMarkazByGovernorate[gov] ?? <String>[])) {
+      if (name.contains(m)) {
+        mz = m;
+        break;
+      }
+    }
+  }
+  return (governorate: gov, markaz: mz);
 }
