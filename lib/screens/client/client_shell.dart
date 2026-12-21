@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../config/support.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/common.dart';
 import '../../widgets/version_label.dart';
+import '../staff/staff_gate_screen.dart';
 import 'client_account_screen.dart';
 import 'client_home_screen.dart';
 import 'client_orders_screen.dart';
@@ -43,11 +45,36 @@ class _ClientShellState extends State<ClientShell> {
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
+                const SizedBox(height: 10),
+                Text(
+                  'لو محتاج حاجة كلّم المشرف على $kSupportContact',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.muted,
+                        fontSize: 12,
+                      ),
+                ),
                 const SizedBox(height: 20),
                 SecondaryButton(
                   label: 'حدّث الصفحة',
                   icon: Icons.refresh_rounded,
                   onPressed: () => state.loadSettings(),
+                ),
+                const SizedBox(height: 10),
+                TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (BuildContext context) => const StaffGateScreen(adminOnly: true),
+                    ),
+                  ),
+                  child: const Text(
+                    'دخول المشرف',
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 12.5,
+                      color: AppColors.muted,
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 24),
                 const VersionLabel(small: true),

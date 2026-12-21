@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../config/support.dart';
+import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/common.dart';
 import '../staff/staff_account_screen.dart';
 import 'requests_board_screen.dart';
 
@@ -17,6 +20,47 @@ class _NurseShellState extends State<NurseShell> {
 
   @override
   Widget build(BuildContext context) {
+    final AppState state = AppScope.of(context);
+    if (state.on('maintenance') == false) {
+      return Scaffold(
+        backgroundColor: AppColors.cream,
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                const Icon(Icons.construction_rounded, size: 54, color: AppColors.goldDark),
+                const SizedBox(height: 16),
+                Text('الخدمة متوقفة مؤقتًا',
+                    style: Theme.of(context).textTheme.headlineMedium, textAlign: TextAlign.center),
+                const SizedBox(height: 8),
+                Text(
+                  'بنعمل صيانة سريعة وهنرجع قريب. مش هينفع تستلم طلبات دلوقتي.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'لو محتاج حاجة كلّم المشرف على $kSupportContact',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.muted,
+                        fontSize: 12,
+                      ),
+                ),
+                const SizedBox(height: 20),
+                SecondaryButton(
+                  label: 'حدّث الصفحة',
+                  icon: Icons.refresh_rounded,
+                  onPressed: () => state.loadSettings(),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: AppColors.cream,
       body: IndexedStack(

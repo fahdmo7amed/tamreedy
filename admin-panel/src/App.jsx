@@ -453,7 +453,10 @@ export default function App() {
       return;
     }
     if (kind === 'setting') {
-      await supabase.rpc('admin_set_setting', { p_key: row.key, p_value: !settings[row.key] });
+      const turningOn = !settings[row.key];
+      if (row.key === 'maintenance' && turningOn &&
+        !confirm('تقفل الخدمة على المرضى والممرضين؟ إنت كمشرف بتفضل داخل وتقدر تقفلها من هنا في أي وقت.')) return;
+      await supabase.rpc('admin_set_setting', { p_key: row.key, p_value: turningOn });
       load();
       return;
     }

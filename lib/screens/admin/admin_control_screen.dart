@@ -74,6 +74,25 @@ class _AdminControlScreenState extends State<AdminControlScreen> {
   }
 
   Future<void> _toggle(String key, bool value) async {
+    if (key == 'maintenance' && value) {
+      final bool? ok = await showDialog<bool>(
+        context: context,
+        builder: (BuildContext context) => AlertDialog(
+          title: const Text('تقفل الخدمة على المرضى والممرضين؟'),
+          content: const Text(
+            'طول ما المفتاح ده مفتوح، المرضى مش هيقدروا يبعتوا طلبات والممرضين مش هيقدروا يستلموا. '
+            'إنت كمشرف بتفضل داخل عادي وتقدر تقفله من هنا أو من لوحة الويب في أي وقت.',
+          ),
+          actions: <Widget>[
+            TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('لا')),
+            TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('أيوه، اقفلها')),
+          ],
+        ),
+      );
+      if (ok != true) {
+        return;
+      }
+    }
     final RemoteRequests remote = AppScope.read(context).remote;
     setState(() => _settings = <String, bool>{..._settings, key: value});
     final bool ok = await remote.adminSetSetting(key, value);
