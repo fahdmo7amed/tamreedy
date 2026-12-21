@@ -57,12 +57,12 @@ class _MedicalIconsPainter extends CustomPainter {
     final Paint fill = Paint()..color = Colors.white.withValues(alpha: alpha * 0.55);
 
     // الأيقونات كلها في النص السفلي والأركان، فمفيش حاجة تحت النص أو الكروت.
-    _heart(canvas, stroke, Offset(w * 0.10, h * 0.86), w * 0.16);
-    _syringe(canvas, stroke, Offset(w * 0.30, h * 0.95), w * 0.15);
-    _pill(canvas, stroke, fill, Offset(w * 0.74, h * 0.90), w * 0.17);
-    _cross(canvas, stroke, Offset(w * 0.93, h * 0.97), w * 0.10);
-    _cross(canvas, stroke, Offset(w * 0.06, h * 0.72), w * 0.06);
-    _pill(canvas, stroke, fill, Offset(w * 0.95, h * 0.75), w * 0.09);
+    _heart(canvas, stroke, Offset(w * 0.12, h * 0.845), w * 0.16);
+    _syringe(canvas, stroke, Offset(w * 0.33, h * 0.905), w * 0.14);
+    _pill(canvas, stroke, fill, Offset(w * 0.72, h * 0.885), w * 0.16);
+    _cross(canvas, stroke, Offset(w * 0.90, h * 0.945), w * 0.09);
+    _cross(canvas, stroke, Offset(w * 0.07, h * 0.72), w * 0.055);
+    _pill(canvas, stroke, fill, Offset(w * 0.94, h * 0.76), w * 0.085);
   }
 
   /// قلب + خط النبض.
