@@ -161,6 +161,7 @@ class StaffProfile {
     this.idCardPath,
     this.nationalIdPath,
     this.avatarPath,
+    this.cvPath,
     this.gender,
   });
 
@@ -176,14 +177,25 @@ class StaffProfile {
   final String? idCardPath;
   final String? nationalIdPath;
   final String? avatarPath;
+  final String? cvPath;
   final String? gender;
 
   String get genderLabel => gender == 'female' ? 'ممرضة' : (gender == 'male' ? 'ممرض' : 'غير محدد');
 
   bool get hasIdCard => idCardPath != null && idCardPath!.isNotEmpty;
   bool get hasNationalId => nationalIdPath != null && nationalIdPath!.isNotEmpty;
+  bool get hasCv => cvPath != null && cvPath!.isNotEmpty;
 
   bool get isAdmin => role == 'admin';
+  bool get isSupport => role == 'support';
+
+  /// اسم الدور بالعربي زي ما بيظهر للمشرف.
+  String get roleLabel => switch (role) {
+        'admin' => 'مشرف',
+        'support' => 'خدمة العملاء',
+        _ => 'ممرض',
+      };
+
   bool get isApproved => status == 'approved';
   bool get isPending => status == 'pending';
   bool get isRejected => status == 'rejected';
@@ -203,6 +215,7 @@ class StaffProfile {
         idCardPath: row['id_card_path']?.toString(),
         nationalIdPath: row['national_id_path']?.toString(),
         avatarPath: row['avatar_path']?.toString(),
+        cvPath: row['cv_path']?.toString(),
         gender: row['gender']?.toString(),
       );
 }
@@ -283,13 +296,15 @@ class RemoteRequests {
     required String userId,
     required String kind,
     required Uint8List bytes,
+    String extension = 'jpg',
+    String contentType = 'image/jpeg',
   }) async {
-    final String path = '$userId/$kind.jpg';
+    final String path = '$userId/$kind.$extension';
     try {
       await _db.storage.from('nurse-ids').uploadBinary(
             path,
             bytes,
-            fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
+            fileOptions: FileOptions(contentType: contentType, upsert: true),
           );
       return path;
     } catch (_) {
@@ -302,12 +317,14 @@ class RemoteRequests {
     String? idCardPath,
     String? nationalIdPath,
     String? avatarPath,
+    String? cvPath,
   }) async {
     try {
       await _db.rpc('set_my_ids', params: <String, dynamic>{
         'p_id_card': idCardPath,
         'p_national_id': nationalIdPath,
         'p_avatar': avatarPath,
+        'p_cv': cvPath,
       });
     } catch (_) {
       throw const BackendUnavailable('الحساب اتعمل بس الصور ما اتسجلتش. جرب ترفعها تاني.');
@@ -410,6 +427,56 @@ class RemoteRequests {
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // خدمة العملاء: متابعة الطلبات (قراءة + ملاحظة متابعة).
+  // ---------------------------------------------------------------------------
+
+  /// قايمة كل الطلبات لخدمة العملاء: بيانات التواصل + آخر ملاحظة متابعة.
+  /// السيرفر بيرفض النداء لو الدور مش خدمة عملاء (بيرجع null).
+  Future<List<Map<String, dynamic>>> supportRequests({String? status}) async {
+    try {
+      final dynamic res = await _db.rpc('support_requests', params: <String, dynamic>{
+        'p_status': status,
+      });
+      if (res is List) {
+        return res
+            .map((dynamic r) => Map<String, dynamic>.from(r as Map))
+            .toList(growable: false);
+      }
+      throw const BackendUnavailable('الحساب ده مش مسموح له يشوف الطلبات.');
+    } on BackendUnavailable {
+      rethrow;
+    } catch (_) {
+      throw const BackendUnavailable('مش قادرين نجيب الطلبات دلوقتي. جرب تاني.');
+    }
+  }
+
+  /// ملاحظة متابعة على طلب (بتتسجل باسم اللي كتبها).
+  Future<bool> supportAddNote(String requestId, String note) async {
+    try {
+      final dynamic id = await _db.rpc('support_add_note', params: <String, dynamic>{
+        'p_id': requestId,
+        'p_note': note,
+      });
+      return id != null;
+    } catch (_) {
+      throw const BackendUnavailable('مش قادرين نحفظ الملاحظة. جرب تاني.');
+    }
+  }
+
+  /// تعليم المتابعة خلصت أو رجوعها.
+  Future<bool> supportSetFollowup(String requestId, bool done) async {
+    try {
+      final dynamic ok = await _db.rpc('support_set_followup', params: <String, dynamic>{
+        'p_id': requestId,
+        'p_done': done,
+      });
+      return ok == true;
+    } catch (_) {
+      throw const BackendUnavailable('مش قادرين نحدّث المتابعة. جرب تاني.');
+    }
+  }
+
   /// المشرف: تغيير حالة ممرض / حذف / حذف طلب / إعادة فتح / تعديل.
   Future<bool> setNurseStatus(String userId, String status) async {
     final dynamic ok = await _db.rpc('set_nurse_status',
@@ -428,13 +495,53 @@ class RemoteRequests {
     String? markaz,
     String? gender,
   }) async {
+    return adminCreateStaff(
+      role: 'nurse',
+      email: email,
+      password: password,
+      fullName: fullName,
+      phone: phone,
+      governorate: governorate,
+      markaz: markaz,
+      gender: gender,
+    );
+  }
+
+  /// المشرف: إنشاء حساب خدمة عملاء (من غير محافظة ولا نوع).
+  Future<Map<String, dynamic>> adminCreateSupport({
+    required String email,
+    required String password,
+    required String fullName,
+    required String phone,
+  }) async {
+    return adminCreateStaff(
+      role: 'support',
+      email: email,
+      password: password,
+      fullName: fullName,
+      phone: phone,
+    );
+  }
+
+  /// المشرف: إنشاء حساب طاقم. الدور بيحدده السيرفر في دالة admin-nurse.
+  Future<Map<String, dynamic>> adminCreateStaff({
+    required String role,
+    required String email,
+    required String password,
+    required String fullName,
+    required String phone,
+    String? governorate,
+    String? markaz,
+    String? gender,
+  }) async {
     return _nurseFn(<String, dynamic>{
       'action': 'create',
+      'role': role,
       'email': email,
       'password': password,
       'full_name': fullName,
       'phone': phone,
-      'governorate': governorate,
+      'governorate': governorate ?? '',
       'markaz': markaz ?? '',
       'gender': gender ?? '',
     });
@@ -777,9 +884,10 @@ class RemoteRequests {
     required String password,
     required String fullName,
     required String phone,
-    required String governorate,
+    String? governorate,
     String? markaz,
-    required String gender,
+    String? gender,
+    String role = 'nurse',
   }) async {
     if (!_ready) {
       throw const BackendUnavailable(_notConfiguredMessage);
@@ -794,12 +902,12 @@ class RemoteRequests {
       await _db.from('profiles').insert(<String, dynamic>{
         'user_id': user.id,
         'email': email.trim(),
-        'role': 'nurse',
+        'role': role,
         'status': 'pending',
-        'gender': gender,
+        if (gender != null) 'gender': gender,
         'full_name': fullName.trim(),
         'phone': phone.trim(),
-        'governorate': governorate,
+        if (governorate != null && governorate.isNotEmpty) 'governorate': governorate,
         if (markaz != null && markaz.isNotEmpty) 'markaz': markaz,
       });
     } on AuthException catch (error) {
@@ -846,13 +954,13 @@ class RemoteRequests {
     }
   }
 
-  /// قايمة الممرضين للمشرف.
-  Future<List<StaffProfile>> nurses({String? status}) async {
+  /// قايمة الممرضين (أو خدمة العملاء) للمشرف.
+  Future<List<StaffProfile>> nurses({String? status, String role = 'nurse'}) async {
     if (!_ready) {
       throw const BackendUnavailable(_notConfiguredMessage);
     }
     try {
-      dynamic query = _db.from('profiles').select().eq('role', 'nurse');
+      dynamic query = _db.from('profiles').select().eq('role', role);
       if (status != null) {
         query = query.eq('status', status);
       }

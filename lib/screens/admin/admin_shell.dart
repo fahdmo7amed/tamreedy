@@ -7,7 +7,7 @@ import '../staff/staff_account_screen.dart';
 import 'admin_accounts_screen.dart';
 import 'admin_control_screen.dart';
 import 'admin_dashboard_screen.dart';
-import 'nurses_screen.dart';
+import 'team_screen.dart';
 
 /// شاشة المشرف: الطلبات في كل المحافظات + إدارة الممرضين.
 class AdminShell extends StatefulWidget {
@@ -54,7 +54,7 @@ class _AdminShellState extends State<AdminShell> {
                 children: <Widget>[
                   AdminDashboardScreen(onOpenNurses: () => setState(() => _index = 2)),
                   const RequestsBoardScreen(adminMode: true, embedded: true),
-                  const NursesScreen(),
+                  const TeamScreen(),
                   const AdminAccountsScreen(),
                   const AdminControlScreen(embedded: true),
                   const StaffAccountScreen(adminMode: true),
@@ -82,7 +82,7 @@ class _AdminShellState extends State<AdminShell> {
           NavigationDestination(
             icon: Icon(Icons.groups_outlined),
             selectedIcon: Icon(Icons.groups_rounded, color: AppColors.navy),
-            label: 'الممرضين',
+            label: 'الفريق',
           ),
           NavigationDestination(
             icon: Icon(Icons.account_balance_wallet_outlined),

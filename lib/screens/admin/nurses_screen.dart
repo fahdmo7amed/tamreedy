@@ -8,6 +8,7 @@ import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/format.dart';
 import '../../widgets/common.dart';
+import '../../widgets/cv_button.dart';
 
 /// «الممرضين» عند المشرف: اللي مستنيين موافقة + المعتمدين.
 class NursesScreen extends StatefulWidget {
@@ -771,7 +772,10 @@ class _NurseDocs extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
         children: <Widget>[
           Expanded(
             child: _DocTile(
@@ -788,6 +792,10 @@ class _NurseDocs extends StatelessWidget {
               missingLabel: 'مفيش بطاقة',
             ),
           ),
+        ],
+          ),
+          const SizedBox(height: 8),
+          CvButton(profile: nurse),
         ],
       ),
     );

@@ -7,6 +7,7 @@ import '../../theme/app_colors.dart';
 import '../../widgets/common.dart';
 import '../admin/admin_shell.dart';
 import '../nurse/nurse_shell.dart';
+import '../support/support_shell.dart';
 import 'pending_approval_screen.dart';
 import 'staff_auth_screen.dart';
 import 'nurse_gender_gate.dart';
@@ -71,6 +72,26 @@ class _StaffGateScreenState extends State<StaffGateScreen> {
             _profile = null;
             _loading = false;
             _error = 'ده حساب مشرف. ادخل من باب المشرف.';
+          });
+          return;
+        }
+        // خدمة العملاء: بابهم هو باب الطاقم، وشاشتهم الطلبات بس.
+        if (profile.isSupport && widget.adminOnly) {
+          await state.remote.signOut();
+          if (!mounted) {
+            return;
+          }
+          setState(() {
+            _profile = null;
+            _loading = false;
+            _error = 'الحساب ده حساب خدمة عملاء، مش حساب مشرف.';
+          });
+          return;
+        }
+        if (profile.isSupport) {
+          setState(() {
+            _profile = profile;
+            _loading = false;
           });
           return;
         }
@@ -158,6 +179,12 @@ class _StaffGateScreenState extends State<StaffGateScreen> {
     }
     if (profile.isAdmin && widget.adminOnly) {
       return const AdminShell();
+    }
+    if (profile.isSupport && !widget.adminOnly) {
+      if (profile.isApproved) {
+        return const SupportShell();
+      }
+      return PendingApprovalScreen(profile: profile, onSignOut: _signOut);
     }
     if (profile.isApproved && !widget.adminOnly) {
       // ممرض نوعه فاضي: لازم يحدده قبل أي حاجة، ومفيش تخطي.

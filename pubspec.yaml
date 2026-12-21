@@ -1,7 +1,7 @@
 name: tamreedy
 description: "تمريضي Tamreedy — تطبيق رعاية تمريضية منزلية. نسخة محلية بدون سيرفر."
 publish_to: 'none'
-version: 1.9.4+33
+version: 1.10.0+34
 
 environment:
   sdk: '>=3.5.0 <4.0.0'
@@ -27,6 +27,8 @@ dependencies:
   latlong2: ^0.9.1
   # صور الكارنيه والبطاقة عند تسجيل الممرض
   image_picker: ^1.1.2
+  # السيرة الذاتية (CV): PDF أو صورة
+  file_picker: ^13.0.0
   # اسم المكان من الإحداثيات (Nominatim)
   http: ^1.2.2
 

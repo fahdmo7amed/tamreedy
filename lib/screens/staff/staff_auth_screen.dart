@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../data/catalog.dart';
@@ -32,11 +34,16 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
   String? _markaz;
   String _gender = 'male';
   bool _signUp = false;
+
+  /// ممرض ولا متقدم لخدمة العملاء.
+  String _role = 'nurse';
   bool _busy = false;
   String? _error;
   Uint8List? _idCardBytes;
   Uint8List? _nationalIdBytes;
   Uint8List? _avatarBytes;
+  Uint8List? _cvBytes;
+  String _cvExt = 'pdf';
 
   Future<void> _pickPhoto({String kind = 'id_card'}) async {
     try {
@@ -72,6 +79,42 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
     }
   }
 
+  /// السيرة الذاتية: PDF أو صورة.
+  Future<void> _pickCv() async {
+    try {
+      final FilePickerResult? result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const <String>['pdf', 'jpg', 'jpeg', 'png'],
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) {
+        return;
+      }
+      final PlatformFile file = result.files.first;
+      Uint8List? bytes = file.bytes;
+      if (bytes == null && file.path != null) {
+        bytes = await File(file.path!).readAsBytes();
+      }
+      if (bytes == null) {
+        if (mounted) {
+          setState(() => _error = 'مش قادرين نقرا الملف. جرب تاني.');
+        }
+        return;
+      }
+      final String ext = (file.extension ?? 'pdf').toLowerCase();
+      if (mounted) {
+        setState(() {
+          _cvBytes = bytes;
+          _cvExt = ext == 'jpeg' ? 'jpg' : ext;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'مش قادرين نفتح الملف. جرب تاني.');
+      }
+    }
+  }
+
   @override
   void dispose() {
     _email.dispose();
@@ -88,11 +131,12 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
       return;
     }
     if (_signUp) {
-      if (_name.text.trim().isEmpty ||
-          _phone.text.trim().isEmpty ||
-          _governorate == null ||
-          _markaz == null) {
-        setState(() => _error = 'اكتب اسمك وتليفونك واختار محافظتك ومركزك.');
+      if (_name.text.trim().isEmpty || _phone.text.trim().isEmpty) {
+        setState(() => _error = 'اكتب اسمك وتليفونك.');
+        return;
+      }
+      if (_role == 'nurse' && (_governorate == null || _markaz == null)) {
+        setState(() => _error = 'اختار محافظتك ومركزك.');
         return;
       }
       final String? phoneError = egyptianMobileError(_phone.text);
@@ -112,9 +156,10 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
           password: _password.text,
           fullName: _name.text,
           phone: normalizeEgyptianMobile(_phone.text) ?? _phone.text.trim(),
-          governorate: _governorate!,
-          markaz: _markaz,
-          gender: _gender,
+          role: _role,
+          governorate: _role == 'nurse' ? _governorate : null,
+          markaz: _role == 'nurse' ? _markaz : null,
+          gender: _role == 'nurse' ? _gender : null,
         );
         // الصور بترفع بعد ما الحساب يتعمل. لو فشلت، الحساب بيفضل موجود
         // والمشرف بيشوف إن مفيش صور.
@@ -141,6 +186,21 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
             );
           } on BackendUnavailable {
             // الحساب اتعمل بالفعل؛ منعرضش خطأ قاتل.
+          }
+        }
+        // السيرة الذاتية: لو الرفع فشل، الحساب بيفضل موجود والمشرف بيشوف «مفيش CV».
+        if (uid != null && _cvBytes != null) {
+          try {
+            final String path = await remote.uploadNurseImage(
+              userId: uid,
+              kind: 'cv',
+              bytes: _cvBytes!,
+              extension: _cvExt,
+              contentType: _cvExt == 'pdf' ? 'application/pdf' : 'image/$_cvExt',
+            );
+            await remote.setMyIds(cvPath: path);
+          } on BackendUnavailable {
+            // الحساب اتعمل بالفعل.
           }
         }
       } else {
@@ -171,7 +231,7 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
         title: Text(widget.adminOnly
             ? 'دخول المشرف'
             : _signUp
-                ? 'تسجيل ممرض جديد'
+                ? (_role == 'support' ? 'تقديم لخدمة العملاء' : 'تسجيل ممرض جديد')
                 : 'دخول الممرضين'),
       ),
       body: SafeArea(
@@ -182,7 +242,9 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
               widget.adminOnly
                   ? 'باب المشرف: دخول بحساب المشرف بس.'
                   : _signUp
-                      ? 'سجل بياناتك، والمشرف هيراجع الحساب ويوافق عليه.'
+                      ? (_role == 'support'
+                          ? 'ارفع سيرتك الذاتية، والمشرف هيراجع طلبك ويوافق عليه.'
+                          : 'سجل بياناتك، والمشرف هيراجع الحساب ويوافق عليه.')
                       : 'ممرض عندك حساب؟ سجل دخول. ممرض جديد؟ اعمل حساب وابعت للمشرف.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
@@ -212,6 +274,26 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
                   ),
                   if (_signUp) ...<Widget>[
                     const SizedBox(height: 12),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: _RolePill(
+                            label: 'ممرض',
+                            active: _role == 'nurse',
+                            onTap: () => setState(() => _role = 'nurse'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _RolePill(
+                            label: 'خدمة العملاء',
+                            active: _role == 'support',
+                            onTap: () => setState(() => _role = 'support'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
                     TextField(
                       controller: _name,
                       decoration: const InputDecoration(
@@ -228,6 +310,7 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
                         prefixIcon: Icon(Icons.phone_outlined, size: 18),
                       ),
                     ),
+                    if (_role == 'nurse') ...<Widget>[
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
                       initialValue: _gender,
@@ -303,6 +386,23 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
                       bytes: _avatarBytes,
                       onPick: _busy ? null : () => _pickPhoto(kind: 'avatar'),
                     ),
+                    ],
+                    const SizedBox(height: 14),
+                    const Text(
+                      'السيرة الذاتية (CV) — موصى بها: ملف PDF أو صورة. المشرف بس اللي بيشوفها.',
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 11.5,
+                        height: 1.6,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    _CvSlot(
+                      bytes: _cvBytes,
+                      extension: _cvExt,
+                      onPick: _busy ? null : _pickCv,
+                    ),
                   ],
                   if (_error != null) ...<Widget>[
                     const SizedBox(height: 12),
@@ -325,7 +425,9 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
                   ],
                   const SizedBox(height: 16),
                   PrimaryButton(
-                    label: _signUp ? 'سجل وابعت للمشرف' : 'دخول',
+                    label: _signUp
+                        ? (_role == 'support' ? 'ابعت طلبك للمشرف' : 'سجل وابعت للمشرف')
+                        : 'دخول',
                     loading: _busy,
                     onPressed: _busy ? null : _submit,
                   ),
@@ -351,7 +453,7 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
                       });
                     },
               child: Text(
-                _signUp ? 'عندي حساب بالفعل — سجل دخول' : 'ممرض جديد؟ اعمل حساب',
+                _signUp ? 'عندي حساب بالفعل. سجل دخول' : 'ممرض جديد؟ اعمل حساب',
                 style: const TextStyle(
                   fontFamily: 'Cairo',
                   fontSize: 13,
@@ -427,6 +529,117 @@ class _PhotoSlot extends StatelessWidget {
             onPressed: onPick,
             child: Text(
               bytes == null ? 'اختار صورة' : 'تغيير',
+              style: const TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 12,
+                color: AppColors.goldDark,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+
+/// زر اختيار: ممرض / خدمة العملاء.
+class _RolePill extends StatelessWidget {
+  const _RolePill({required this.label, required this.active, required this.onTap});
+
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        height: 40,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: active ? AppColors.navy : AppColors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: active ? AppColors.navy : AppColors.line),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontFamily: 'Cairo',
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: active ? AppColors.white : AppColors.navy,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// خانة السيرة الذاتية: PDF أو صورة.
+class _CvSlot extends StatelessWidget {
+  const _CvSlot({required this.bytes, required this.extension, required this.onPick});
+
+  final Uint8List? bytes;
+  final String extension;
+  final VoidCallback? onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: AppColors.cream,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.line),
+      ),
+      child: Row(
+        children: <Widget>[
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: AppColors.white,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            alignment: Alignment.center,
+            child: Icon(
+              bytes == null ? Icons.attach_file_rounded : Icons.description_rounded,
+              color: bytes == null ? AppColors.muted : AppColors.goldDark,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Text(
+                  'السيرة الذاتية (CV)',
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.navy,
+                  ),
+                ),
+                Text(
+                  bytes == null ? 'PDF أو صورة' : 'جاهزة (${extension.toUpperCase()})',
+                  style: const TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 11,
+                    color: AppColors.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: onPick,
+            child: Text(
+              bytes == null ? 'ارفع CV' : 'تغيير',
               style: const TextStyle(
                 fontFamily: 'Cairo',
                 fontSize: 12,

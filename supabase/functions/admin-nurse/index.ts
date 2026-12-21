@@ -1,4 +1,5 @@
-// إنشاء حساب ممرض من عند المشرف، وإعادة تعيين باسورد — من غير ما مفتاح الخدمة يوصل للتطبيق.
+// إنشاء حساب من عند المشرف (ممرض أو خدمة عملاء)، وإعادة تعيين باسورد
+// — من غير ما مفتاح الخدمة يوصل للتطبيق.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const CORS = {
@@ -37,10 +38,12 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
   const { data: profile } = await admin
     .from('profiles')
-    .select('role')
+    .select('role, status')
     .eq('user_id', userData.user.id)
     .maybeSingle();
-  if (!profile || profile.role !== 'admin') return json({ ok: false, code: 'not_admin' }, 403);
+  if (!profile || profile.role !== 'admin' || profile.status !== 'approved') {
+    return json({ ok: false, code: 'not_admin' }, 403);
+  }
 
   let body: Record<string, unknown>;
   try {
@@ -53,6 +56,12 @@ Deno.serve(async (req: Request) => {
   const password = String(body.password ?? '');
   if (password.length < 6) return json({ ok: false, code: 'weak_password' }, 400);
 
+  // الدور المسموح: ممرض أو خدمة عملاء. المشرف بيتعمل من الداتابيز بس.
+  const role = String(body.role ?? 'nurse');
+  if (role !== 'nurse' && role !== 'support') {
+    return json({ ok: false, code: 'bad_role' }, 400);
+  }
+
   if (action === 'create') {
     const email = String(body.email ?? '').trim().toLowerCase();
     const fullName = String(body.full_name ?? '').trim();
@@ -60,10 +69,13 @@ Deno.serve(async (req: Request) => {
     const governorate = String(body.governorate ?? '').trim();
     const markaz = String(body.markaz ?? '').trim();
     const gender = String(body.gender ?? '').trim();
-    if (!email || !fullName || !phone || !governorate) {
+    if (!email || !fullName || !phone) {
       return json({ ok: false, code: 'missing_fields' }, 400);
     }
-    if (gender && gender !== 'male' && gender !== 'female') {
+    if (role === 'nurse' && !governorate) {
+      return json({ ok: false, code: 'missing_fields' }, 400);
+    }
+    if (role === 'nurse' && gender && gender !== 'male' && gender !== 'female') {
       return json({ ok: false, code: 'bad_gender' }, 400);
     }
 
@@ -80,24 +92,27 @@ Deno.serve(async (req: Request) => {
     }
 
     const userId = created.data.user.id;
-    const { error: profileError } = await admin.from('profiles').insert({
+    const row: Record<string, unknown> = {
       user_id: userId,
       email,
-      role: 'nurse',
+      role,
       status: 'approved',
       full_name: fullName,
       phone,
-      governorate,
-      markaz: markaz || null,
-      gender: gender || null,
-    });
+    };
+    if (role === 'nurse') {
+      row.governorate = governorate;
+      row.markaz = markaz || null;
+      row.gender = gender || null;
+    }
+    const { error: profileError } = await admin.from('profiles').insert(row);
     if (profileError) {
       // لو الملف فشل، بنشيل الحساب عشان مايفضلش حساب من غير ملف.
       await admin.auth.admin.deleteUser(userId);
       return json({ ok: false, code: 'profile_failed', message: profileError.message }, 400);
     }
 
-    return json({ ok: true, user_id: userId, email });
+    return json({ ok: true, user_id: userId, email, role });
   }
 
   if (action === 'reset') {
@@ -109,7 +124,9 @@ Deno.serve(async (req: Request) => {
       .select('role')
       .eq('user_id', userId)
       .maybeSingle();
-    if (!target || target.role !== 'nurse') return json({ ok: false, code: 'not_nurse' }, 404);
+    if (!target || (target.role !== 'nurse' && target.role !== 'support')) {
+      return json({ ok: false, code: 'not_staff' }, 404);
+    }
 
     const updated = await admin.auth.admin.updateUserById(userId, { password });
     if (updated.error) return json({ ok: false, code: 'reset_failed', message: updated.error.message }, 400);

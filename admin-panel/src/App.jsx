@@ -214,6 +214,7 @@ function Nurses({ rows, stats, onAction }) {
               <td className="docs">
                 <Doc path={n.id_card_path} label="كارنيه" />
                 <Doc path={n.national_id_path} label="بطاقة" />
+                <Doc path={n.cv_path} label="CV" />
               </td>
               <td className="actions">
                 {n.status !== 'approved' && <button onClick={() => onAction('approve', n)}>قبول</button>}
@@ -227,6 +228,53 @@ function Nurses({ rows, stats, onAction }) {
         })}
       </tbody>
     </table>
+    </>
+  );
+}
+
+function Team({ rows, onAction }) {
+  const [form, setForm] = useState({ full_name: '', phone: '', email: '', password: '' });
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const roleLabel = (r) => (r === 'support' ? 'خدمة العملاء' : r === 'admin' ? 'مشرف' : 'ممرض');
+  const statusLabel = (st) => (st === 'approved' ? 'شغال' : st === 'pending' ? 'منتظر'
+    : st === 'suspended' ? 'موقوف' : 'مرفوض');
+  return (
+    <>
+      <div className="nurse-form">
+        <h2>أضف خدمة عملاء</h2>
+        <p>بتشوف الطلبات وتكلم المريض والممرض. مفيش أسعار ولا حسابات ولا ممرضين ولا إعدادات.</p>
+        <div className="row">
+          <input placeholder="الاسم" value={form.full_name} onChange={set('full_name')} />
+          <input placeholder="التليفون" value={form.phone} onChange={set('phone')} dir="ltr" />
+          <input placeholder="الإيميل" value={form.email} onChange={set('email')} dir="ltr" />
+          <input placeholder="الباسورد (٦ حروف على الأقل)" value={form.password} onChange={set('password')} dir="ltr" />
+          <button onClick={() => onAction('createSupport', form)}>إنشاء الحساب</button>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr><th>الاسم</th><th>الدور</th><th>التليفون</th><th>الإيميل</th><th>الحالة</th><th>CV</th><th>إجراءات</th></tr>
+        </thead>
+        <tbody>
+          {rows.map((n) => (
+            <tr key={n.user_id}>
+              <td>{n.full_name || n.email}</td>
+              <td>{roleLabel(n.role)}</td>
+              <td dir="ltr">{n.phone}</td>
+              <td dir="ltr">{n.email}</td>
+              <td>{statusLabel(n.status)}</td>
+              <td className="docs"><Doc path={n.cv_path} label="اعرض الـCV" /></td>
+              <td className="actions">
+                {n.status !== 'approved' && <button onClick={() => onAction('approve', n)}>قبول</button>}
+                {n.status !== 'suspended' && <button onClick={() => onAction('suspend', n)}>إيقاف</button>}
+                <button onClick={() => onAction('edit', n)}>تعديل</button>
+                <button onClick={() => onAction('password', n)}>باسورد</button>
+                <button className="danger" onClick={() => onAction('delete', n)}>حذف</button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </>
   );
 }
@@ -423,6 +471,7 @@ export default function App() {
   const [dash, setDash] = useState(null);
   const [requests, setRequests] = useState([]);
   const [nurses, setNurses] = useState([]);
+  const [team, setTeam] = useState([]);
   const [stats, setStats] = useState({});
   const [accounts, setAccounts] = useState(null);
   const [services, setServices] = useState([]);
@@ -447,6 +496,8 @@ export default function App() {
     setRequests(reqRows || []);
     const { data: nurseRows } = await supabase.from('profiles').select('*').eq('role', 'nurse').order('created_at', { ascending: false });
     setNurses(nurseRows || []);
+    const { data: teamRows } = await supabase.from('profiles').select('*').in('role', ['nurse', 'support']).order('created_at', { ascending: false });
+    setTeam(teamRows || []);
     const { data: acct } = await supabase.rpc('admin_accounts');
     setAccounts(acct);
     const { data: svc } = await supabase.from('services').select('*').order('name');
@@ -545,6 +596,30 @@ export default function App() {
       load();
       return;
     }
+    if (kind === 'createSupport') {
+      const f = row;
+      if (!f.full_name || !f.phone || !f.email || (f.password || '').length < 6) {
+        alert('الاسم والتليفون والإيميل مطلوبين، والباسورد ٦ حروف على الأقل.');
+        return;
+      }
+      const { data, error } = await supabase.functions.invoke('admin-nurse', {
+        body: {
+          action: 'create', role: 'support',
+          full_name: f.full_name, phone: f.phone, email: f.email, password: f.password,
+        },
+      });
+      if (error || !data?.ok) {
+        const code = data?.code || '';
+        alert(code === 'email_exists'
+          ? 'الإيميل ده متسجل قبل كده — استخدم إيميل تاني.'
+          : code === 'weak_password' ? 'الباسورد قصير.'
+          : 'مش قادرين نعمل الحساب: ' + (data?.message || error?.message || code));
+        return;
+      }
+      alert('اتعمل الحساب. تدخل بيه على طول، وقول للشخص الإيميل والباسورد.');
+      load();
+      return;
+    }
     if (kind === 'createNurse') {
       const f = row;
       if (!f.full_name || !f.phone || !f.email || (f.password || '').length < 6) {
@@ -625,6 +700,7 @@ export default function App() {
           <button className={tab === 'dashboard' ? 'on' : ''} onClick={() => setTab('dashboard')}>لوحة التحكم</button>
           <button className={tab === 'requests' ? 'on' : ''} onClick={() => setTab('requests')}>الطلبات</button>
           <button className={tab === 'nurses' ? 'on' : ''} onClick={() => setTab('nurses')}>الممرضين</button>
+          <button className={tab === 'team' ? 'on' : ''} onClick={() => setTab('team')}>الفريق</button>
           <button className={tab === 'accounts' ? 'on' : ''} onClick={() => setTab('accounts')}>الحسابات</button>
           <button className={tab === 'control' ? 'on' : ''} onClick={() => setTab('control')}>التحكم</button>
           <button onClick={() => supabase.auth.signOut()}>خروج</button>
@@ -636,6 +712,7 @@ export default function App() {
         {tab === 'dashboard' && <Dashboard data={dash} />}
         {tab === 'requests' && <Requests rows={requests} onAction={act} />}
         {tab === 'nurses' && <Nurses rows={nurses} stats={stats} onAction={act} />}
+        {tab === 'team' && <Team rows={team} onAction={act} />}
         {tab === 'accounts' && <Accounts data={accounts} services={services} products={products} onAction={act} />}
         {tab === 'control' && <Control settings={settings} services={services} products={products} onAction={act} />}
       </main>

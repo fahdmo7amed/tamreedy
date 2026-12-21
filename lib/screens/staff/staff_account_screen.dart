@@ -14,9 +14,12 @@ import '../role_choice_screen.dart';
 
 /// «حسابي» للطاقم: صورة شخصية، بيانات الحساب، متوسط التقييم، وخروج.
 class StaffAccountScreen extends StatefulWidget {
-  const StaffAccountScreen({super.key, this.adminMode = false});
+  const StaffAccountScreen({super.key, this.adminMode = false, this.supportMode = false});
 
   final bool adminMode;
+
+  /// حساب خدمة العملاء: مفيش صورة ولا تقييم ولا مستحقات.
+  final bool supportMode;
 
   @override
   State<StaffAccountScreen> createState() => _StaffAccountScreenState();
@@ -241,7 +244,11 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
         Text('حسابي', style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 4),
         Text(
-          widget.adminMode ? 'حساب المشرف' : 'حساب الممرض',
+          widget.adminMode
+              ? 'حساب المشرف'
+              : widget.supportMode
+                  ? 'حساب خدمة العملاء'
+                  : 'حساب الممرض',
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 16),
@@ -253,7 +260,7 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  if (!widget.adminMode) ...<Widget>[
+                  if (!widget.adminMode && !widget.supportMode) ...<Widget>[
                     Row(
                       children: <Widget>[
                         _Avatar(path: profile?.avatarPath, remote: remote),
@@ -284,7 +291,7 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
                   InfoRow(label: 'الاسم', value: profile?.fullName ?? '—'),
                   InfoRow(label: 'الإيميل', value: remote.session?.user.email ?? '—'),
                   InfoRow(label: 'التليفون', value: profile?.phone ?? '—'),
-                  if (!widget.adminMode) InfoRow(label: 'المحافظة', value: profile?.governorate ?? '—'),
+                  if (!widget.adminMode && !widget.supportMode) InfoRow(label: 'المحافظة', value: profile?.governorate ?? '—'),
                   InfoRow(
                     label: 'الحالة',
                     value: profile == null
@@ -300,7 +307,7 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
             );
           },
         ),
-        if (!widget.adminMode) ...<Widget>[
+        if (!widget.adminMode && !widget.supportMode) ...<Widget>[
           const SizedBox(height: 16),
           FutureBuilder<Map<String, List<num>>>(
             future: remote.nurseRatingStats(),
@@ -364,7 +371,7 @@ class _StaffAccountScreenState extends State<StaffAccountScreen> {
           icon: Icons.lock_outline_rounded,
           onPressed: _changePassword,
         ),
-        if (!widget.adminMode) ...<Widget>[
+        if (!widget.adminMode && !widget.supportMode) ...<Widget>[
           const SizedBox(height: 16),
           FutureBuilder<Map<String, dynamic>?>(
             future: remote.myEarnings(),
