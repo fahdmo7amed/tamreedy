@@ -9,6 +9,7 @@ import '../admin/admin_shell.dart';
 import '../nurse/nurse_shell.dart';
 import 'pending_approval_screen.dart';
 import 'staff_auth_screen.dart';
+import 'nurse_gender_gate.dart';
 
 /// بواب الطاقم: بيقرر يعرض تسجيل الدخول، ولا شاشة انتظار الموافقة،
 /// ولا شاشة المشرف، ولا شاشة الممرض.
@@ -159,6 +160,10 @@ class _StaffGateScreenState extends State<StaffGateScreen> {
       return const AdminShell();
     }
     if (profile.isApproved && !widget.adminOnly) {
+      // ممرض نوعه فاضي: لازم يحدده قبل أي حاجة، ومفيش تخطي.
+      if (profile.gender == null || profile.gender!.isEmpty) {
+        return NurseGenderGate(onSaved: _load);
+      }
       return const NurseShell();
     }
     return PendingApprovalScreen(profile: profile, onSignOut: _signOut);
