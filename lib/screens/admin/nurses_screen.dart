@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../../data/catalog.dart';
@@ -92,6 +94,167 @@ class _NursesScreenState extends State<NursesScreen> {
     } on BackendUnavailable catch (error) {
       messenger.showSnackBar(SnackBar(content: Text(error.message)));
     }
+  }
+
+  String _randomPassword() {
+    const String pool = 'abcdefghjkmnpqrstuvwxyz23456789';
+    final Random rnd = Random.secure();
+    return List<String>.generate(8, (_) => pool[rnd.nextInt(pool.length)]).join();
+  }
+
+  Future<void> _addNurse() async {
+    final TextEditingController name = TextEditingController();
+    final TextEditingController phone = TextEditingController();
+    final TextEditingController email = TextEditingController();
+    final TextEditingController password = TextEditingController(text: _randomPassword());
+    String governorate = 'القاهرة';
+    String? markaz;
+    String gender = 'female';
+    final RemoteRequests remote = AppScope.read(context).remote;
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final bool? go = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: const Text('أضف ممرض'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              const Text(
+                'الحساب بيتعمل معتمد على طول، وتقدر تضيف الصور بعدين من كارتّها.',
+                style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5),
+              ),
+              const SizedBox(height: 8),
+              TextField(controller: name, decoration: const InputDecoration(labelText: 'الاسم')),
+              TextField(
+                controller: phone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'التليفون'),
+              ),
+              TextField(
+                controller: email,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(labelText: 'الإيميل'),
+              ),
+              TextField(
+                controller: password,
+                decoration: const InputDecoration(labelText: 'الباسورد (٦ حروف على الأقل)'),
+              ),
+              DropdownButtonFormField<String>(
+                value: governorate,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'المحافظة'),
+                items: kGovernorates
+                    .map((String g) => DropdownMenuItem<String>(value: g, child: Text(g)))
+                    .toList(growable: false),
+                onChanged: (String? value) => governorate = value ?? governorate,
+              ),
+              DropdownButtonFormField<String>(
+                value: markaz,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'المركز'),
+                items: (kMarkazByGovernorate[governorate] ?? <String>[governorate])
+                    .map((String g) => DropdownMenuItem<String>(value: g, child: Text(g)))
+                    .toList(growable: false),
+                onChanged: (String? value) => markaz = value,
+              ),
+              DropdownButtonFormField<String>(
+                value: gender,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'النوع'),
+                items: const <DropdownMenuItem<String>>[
+                  DropdownMenuItem<String>(value: 'female', child: Text('ممرضة')),
+                  DropdownMenuItem<String>(value: 'male', child: Text('ممرض')),
+                ],
+                onChanged: (String? value) => gender = value ?? gender,
+              ),
+            ],
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('إلغاء')),
+          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('إنشاء الحساب')),
+        ],
+      ),
+    );
+    if (go != true) {
+      return;
+    }
+    if (name.text.trim().isEmpty ||
+        phone.text.trim().isEmpty ||
+        email.text.trim().isEmpty ||
+        password.text.trim().length < 6) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('الاسم والتليفون والإيميل مطلوبين، والباسورد ٦ حروف على الأقل.')),
+      );
+      return;
+    }
+    final Map<String, dynamic> res = await remote.adminCreateNurse(
+      email: email.text.trim(),
+      password: password.text.trim(),
+      fullName: name.text.trim(),
+      phone: phone.text.trim(),
+      governorate: governorate,
+      markaz: markaz,
+      gender: gender,
+    );
+    if (res['ok'] == true) {
+      messenger.showSnackBar(SnackBar(content: Text('اتعمل حساب ${name.text.trim()} — تقدر تدخل بيه على طول')));
+      await _load();
+      return;
+    }
+    final String code = (res['code'] ?? '').toString();
+    final String message = code == 'email_exists'
+        ? 'الإيميل ده متسجل قبل كده — استخدم إيميل تاني أو رجّع لها باسورد جديد من كارتّها.'
+        : code == 'weak_password'
+            ? 'الباسورد قصير، خليه ٦ حروف على الأقل.'
+            : code == 'missing_fields'
+                ? 'في بيانات ناقصة.'
+                : 'مش قادرين نعمل الحساب دلوقتي. جرب تاني.';
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _resetPassword(StaffProfile nurse) async {
+    final TextEditingController password = TextEditingController(text: _randomPassword());
+    final RemoteRequests remote = AppScope.read(context).remote;
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final bool? go = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: Text('باسورد جديد لـ ${nurse.fullName}'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            TextField(
+              controller: password,
+              decoration: const InputDecoration(labelText: 'الباسورد الجديد'),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'بعد الحفظ قولها الباسورد ده، وهي تدخل بيه على طول.',
+              style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5),
+            ),
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('إلغاء')),
+          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('حفظ')),
+        ],
+      ),
+    );
+    if (go != true) {
+      return;
+    }
+    if (password.text.trim().length < 6) {
+      messenger.showSnackBar(const SnackBar(content: Text('الباسورد ٦ حروف على الأقل.')));
+      return;
+    }
+    final Map<String, dynamic> res = await remote.adminResetNursePassword(nurse.userId, password.text.trim());
+    if (res['ok'] == true) {
+      messenger.showSnackBar(SnackBar(content: Text('الباسورد اتغير. الباسورد الجديد: ${password.text.trim()}')));
+      return;
+    }
+    messenger.showSnackBar(const SnackBar(content: Text('مش قادرين نغير الباسورد دلوقتي. جرب تاني.')));
   }
 
   Future<void> _editNurse(StaffProfile nurse) async {
@@ -263,6 +426,12 @@ class _NursesScreenState extends State<NursesScreen> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
         children: <Widget>[
+          PrimaryButton(
+            label: 'أضف ممرض',
+            icon: Icons.person_add_alt_1_rounded,
+            onPressed: _addNurse,
+          ),
+          const SizedBox(height: 12),
           SectionTitle(title: 'مستنيين موافقة (${pending.length})'),
           if (pending.isEmpty)
             const EmptyState(
@@ -282,6 +451,7 @@ class _NursesScreenState extends State<NursesScreen> {
                     onSuspend: () => _setStatus(nurse, 'suspended'),
                     onDelete: () => _deleteNurse(nurse),
                     onEdit: () => _editNurse(nurse),
+                    onPassword: () => _resetPassword(nurse),
                   ),
                 )),
           const SizedBox(height: 8),
@@ -302,6 +472,7 @@ class _NursesScreenState extends State<NursesScreen> {
                     onSuspend: () => _setStatus(nurse, 'suspended'),
                     onDelete: () => _deleteNurse(nurse),
                     onEdit: () => _editNurse(nurse),
+                    onPassword: () => _resetPassword(nurse),
                   ),
                 )),
           if (suspended.isNotEmpty) ...<Widget>[
@@ -316,6 +487,7 @@ class _NursesScreenState extends State<NursesScreen> {
                     onApprove: () => _setStatus(nurse, 'approved'),
                     onDelete: () => _deleteNurse(nurse),
                     onEdit: () => _editNurse(nurse),
+                    onPassword: () => _resetPassword(nurse),
                   ),
                 )),
           ],
@@ -331,6 +503,7 @@ class _NursesScreenState extends State<NursesScreen> {
                     onApprove: () => _setStatus(nurse, 'approved'),
                     onDelete: () => _deleteNurse(nurse),
                     onEdit: () => _editNurse(nurse),
+                    onPassword: () => _resetPassword(nurse),
                   ),
                 )),
           ],
@@ -350,6 +523,7 @@ class _NurseCard extends StatelessWidget {
     this.onSuspend,
     this.onDelete,
     this.onEdit,
+    this.onPassword,
   });
 
   final StaffProfile nurse;
@@ -359,6 +533,7 @@ class _NurseCard extends StatelessWidget {
   final VoidCallback? onReject;
   final VoidCallback? onSuspend;
   final VoidCallback? onDelete;
+  final VoidCallback? onPassword;
   final VoidCallback? onEdit;
 
   Future<void> _showRatings(BuildContext context) async {
@@ -532,6 +707,17 @@ class _NurseCard extends StatelessWidget {
                     ),
                   ),
               ],
+            ),
+          ],
+          if (onPassword != null) ...<Widget>[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: SecondaryButton(
+                label: 'باسورد جديد',
+                icon: Icons.password_rounded,
+                onPressed: onPassword,
+              ),
             ),
           ],
           if (onEdit != null || onSuspend != null || onDelete != null) ...<Widget>[

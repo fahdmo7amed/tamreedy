@@ -61,3 +61,9 @@ select, input { font-family: inherit; font-size: 13px; padding: 7px 9px; border-
   th, td { font-size: 12px; padding: 7px 6px; }
   .bar-row { grid-template-columns: 80px 1fr 30px; }
 }
+
+.nurse-form { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
+.nurse-form h2 { font-size: 15px; margin: 0 0 4px; }
+.nurse-form p { font-size: 12px; color: var(--muted, #6b7280); margin: 0 0 10px; }
+.nurse-form .row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.nurse-form .row input, .nurse-form .row select { flex: 1 1 150px; }

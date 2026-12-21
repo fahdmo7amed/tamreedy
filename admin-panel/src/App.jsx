@@ -168,7 +168,34 @@ function Requests({ rows, onAction }) {
 }
 
 function Nurses({ rows, stats, onAction }) {
+  const [form, setForm] = useState({
+    full_name: '', phone: '', email: '', password: '',
+    governorate: 'القاهرة', markaz: '', gender: 'female',
+  });
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   return (
+    <>
+    <div className="nurse-form">
+      <h2>أضف ممرض</h2>
+      <p>الحساب بيتعمل معتمد على طول، والممرضة تدخل بيه على طول. الصور تتضاف بعدين من كارتّها.</p>
+      <div className="row">
+        <input placeholder="الاسم" value={form.full_name} onChange={set('full_name')} />
+        <input placeholder="التليفون" value={form.phone} onChange={set('phone')} dir="ltr" />
+        <input placeholder="الإيميل" value={form.email} onChange={set('email')} dir="ltr" />
+        <input placeholder="الباسورد (٦ حروف على الأقل)" value={form.password} onChange={set('password')} dir="ltr" />
+      </div>
+      <div className="row">
+        <select value={form.governorate} onChange={set('governorate')}>
+          {kGovernorates.map((g) => <option key={g} value={g}>{g}</option>)}
+        </select>
+        <input placeholder="المركز" value={form.markaz} onChange={set('markaz')} />
+        <select value={form.gender} onChange={set('gender')}>
+          <option value="female">ممرضة</option>
+          <option value="male">ممرض</option>
+        </select>
+        <button onClick={() => onAction('createNurse', form)}>إنشاء الحساب</button>
+      </div>
+    </div>
     <table>
       <thead>
         <tr><th>الصورة</th><th>الاسم</th><th>التليفون</th><th>المكان</th><th>الحالة</th><th>التقييم</th><th>الكارنيه</th><th>إجراءات</th></tr>
@@ -192,6 +219,7 @@ function Nurses({ rows, stats, onAction }) {
                 {n.status !== 'approved' && <button onClick={() => onAction('approve', n)}>قبول</button>}
                 {n.status !== 'suspended' && <button onClick={() => onAction('suspend', n)}>إيقاف</button>}
                 <button onClick={() => onAction('edit', n)}>تعديل</button>
+                <button onClick={() => onAction('password', n)}>باسورد</button>
                 <button className="danger" onClick={() => onAction('delete', n)}>حذف</button>
               </td>
             </tr>
@@ -199,6 +227,7 @@ function Nurses({ rows, stats, onAction }) {
         })}
       </tbody>
     </table>
+    </>
   );
 }
 
@@ -514,6 +543,43 @@ export default function App() {
         p_section: svcSection,
       });
       load();
+      return;
+    }
+    if (kind === 'createNurse') {
+      const f = row;
+      if (!f.full_name || !f.phone || !f.email || (f.password || '').length < 6) {
+        alert('الاسم والتليفون والإيميل مطلوبين، والباسورد ٦ حروف على الأقل.');
+        return;
+      }
+      const { data, error } = await supabase.functions.invoke('admin-nurse', {
+        body: {
+          action: 'create',
+          full_name: f.full_name, phone: f.phone, email: f.email,
+          password: f.password, governorate: f.governorate,
+          markaz: f.markaz, gender: f.gender,
+        },
+      });
+      if (error || !data?.ok) {
+        const code = data?.code || '';
+        alert(code === 'email_exists'
+          ? 'الإيميل ده متسجل قبل كده — استخدم إيميل تاني أو رجّع لها باسورد جديد من كارتّها.'
+          : code === 'weak_password' ? 'الباسورد قصير.'
+          : 'مش قادرين نعمل الحساب: ' + (data?.message || error?.message || code));
+        return;
+      }
+      alert('اتعمل الحساب. تدخل بيه على طول.');
+      load();
+      return;
+    }
+    if (kind === 'password' && row.user_id) {
+      const pw = prompt('باسورد جديد (٦ حروف على الأقل)');
+      if (!pw) return;
+      if (pw.length < 6) { alert('الباسورد قصير.'); return; }
+      const { data, error } = await supabase.functions.invoke('admin-nurse', {
+        body: { action: 'reset', user_id: row.user_id, password: pw },
+      });
+      if (error || !data?.ok) { alert('مش قادرين نغير الباسورد: ' + (data?.code || error?.message || '')); return; }
+      alert('الباسورد اتغير. قولها الباسورد ده: ' + pw);
       return;
     }
     if (kind === 'approve' || kind === 'suspend') {

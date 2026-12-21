@@ -417,6 +417,51 @@ class RemoteRequests {
     return ok == true;
   }
 
+  /// المشرف: إنشاء حساب ممرض جاهز ومعتمد من غير تسجيل.
+  /// الباسورد ومفتاح الخدمة مش بيعدّوا من التطبيق: النداء بيروح لدالة سيرفر متأمّنة.
+  Future<Map<String, dynamic>> adminCreateNurse({
+    required String email,
+    required String password,
+    required String fullName,
+    required String phone,
+    required String governorate,
+    String? markaz,
+    String? gender,
+  }) async {
+    return _nurseFn(<String, dynamic>{
+      'action': 'create',
+      'email': email,
+      'password': password,
+      'full_name': fullName,
+      'phone': phone,
+      'governorate': governorate,
+      'markaz': markaz ?? '',
+      'gender': gender ?? '',
+    });
+  }
+
+  /// المشرف: باسورد جديد لممرضة من كارتّها.
+  Future<Map<String, dynamic>> adminResetNursePassword(String userId, String password) async {
+    return _nurseFn(<String, dynamic>{
+      'action': 'reset',
+      'user_id': userId,
+      'password': password,
+    });
+  }
+
+  Future<Map<String, dynamic>> _nurseFn(Map<String, dynamic> body) async {
+    try {
+      final FunctionResponse res = await _db.functions.invoke('admin-nurse', body: body);
+      final dynamic data = res.data;
+      if (data is Map) {
+        return Map<String, dynamic>.from(data);
+      }
+      return <String, dynamic>{'ok': false, 'code': 'bad_response'};
+    } catch (error) {
+      return <String, dynamic>{'ok': false, 'code': 'network', 'message': error.toString()};
+    }
+  }
+
   Future<bool> deleteNurse(String userId) async {
     final dynamic ok = await _db
         .rpc('delete_nurse', params: <String, dynamic>{'p_user_id': userId});
