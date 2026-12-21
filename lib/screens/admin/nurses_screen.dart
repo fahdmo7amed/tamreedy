@@ -75,7 +75,12 @@ class _NursesScreenState extends State<NursesScreen> {
   }
 
   Future<void> _deleteNurse(StaffProfile nurse) async {
-    if (!await _confirm('تحذف الممرض؟', 'البروفايل هيتمسح والحساب مش هيقدر يشوف أي طلبات.')) {
+    if (!await _confirm(
+      'حذف نهائي: ${nurse.fullName}؟',
+      'ده مش إيقاف. الحذف بيشيل الملف خالص وبيقطع الوصول نهائي — '
+          'مش هيرجع بالترجيع ومش هتلاقي بياناتها تاني. '
+          'لو عايز توقفها مؤقتًا استخدم «إيقاف» بدل «حذف».',
+    )) {
       return;
     }
     final RemoteRequests remote = AppScope.read(context).remote;
@@ -186,15 +191,27 @@ class _NursesScreenState extends State<NursesScreen> {
   }
 
   Future<void> _setStatus(StaffProfile nurse, String status) async {
+    if (status == 'suspended') {
+      final bool ok = await _confirm(
+        'توقف حساب ${nurse.fullName}؟',
+        'الحساب هيتقفل ومش هيشوف طلبات ومش هيقدر يستلم حاجة. '
+            'الملف والصورة والتقييمات والسجل كله بيفضل زي ما هو، '
+            'وتقدر ترجّعه تاني من قسم «موقوفين» في أي وقت.',
+      );
+      if (!ok) {
+        return;
+      }
+    }
     setState(() => _busyId = nurse.userId);
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     try {
       await AppScope.read(context).remote.setNurseStatus(nurse.userId, status);
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(status == 'approved' ? 'تم قبول ${nurse.fullName}' : 'تم رفض ${nurse.fullName}'),
-        ),
-      );
+      final String message = status == 'approved'
+          ? 'تم قبول ${nurse.fullName}'
+          : status == 'suspended'
+              ? 'تم إيقاف ${nurse.fullName} — تقدر ترجّعه من قسم «موقوفين»'
+              : 'تم رفض ${nurse.fullName}';
+      messenger.showSnackBar(SnackBar(content: Text(message)));
       await _load();
     } on BackendUnavailable catch (error) {
       messenger.showSnackBar(SnackBar(content: Text(error.message)));
@@ -236,6 +253,8 @@ class _NursesScreenState extends State<NursesScreen> {
         _nurses.where((StaffProfile n) => n.isApproved).toList(growable: false);
     final List<StaffProfile> rejected =
         _nurses.where((StaffProfile n) => n.isRejected).toList(growable: false);
+    final List<StaffProfile> suspended =
+        _nurses.where((StaffProfile n) => n.isSuspended).toList(growable: false);
 
     return RefreshIndicator(
       color: AppColors.gold,
@@ -285,6 +304,21 @@ class _NursesScreenState extends State<NursesScreen> {
                     onEdit: () => _editNurse(nurse),
                   ),
                 )),
+          if (suspended.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 8),
+            SectionTitle(title: 'موقوفين (${suspended.length})'),
+            ...suspended.map((StaffProfile nurse) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _NurseCard(
+                    nurse: nurse,
+                    busy: _busyId == nurse.userId,
+                    stats: _stats[nurse.userId],
+                    onApprove: () => _setStatus(nurse, 'approved'),
+                    onDelete: () => _deleteNurse(nurse),
+                    onEdit: () => _editNurse(nurse),
+                  ),
+                )),
+          ],
           if (rejected.isNotEmpty) ...<Widget>[
             const SizedBox(height: 8),
             SectionTitle(title: 'مرفوضين (${rejected.length})'),
@@ -438,18 +472,26 @@ class _NurseCard extends StatelessWidget {
                       ? AppColors.greenSoft
                       : nurse.isRejected
                           ? AppColors.redSoft
-                          : AppColors.amberSoft,
+                          : nurse.isSuspended
+                              ? AppColors.redSoft
+                              : AppColors.amberSoft,
                   borderRadius: BorderRadius.circular(30),
                 ),
                 child: Text(
-                  nurse.isApproved ? 'معتمد' : (nurse.isRejected ? 'مرفوض' : 'مستني'),
+                  nurse.isApproved
+                      ? 'معتمد'
+                      : nurse.isRejected
+                          ? 'مرفوض'
+                          : nurse.isSuspended
+                              ? 'موقوف'
+                              : 'مستني',
                   style: TextStyle(
                     fontFamily: 'Cairo',
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
                     color: nurse.isApproved
                         ? AppColors.green
-                        : (nurse.isRejected ? AppColors.red : AppColors.amber),
+                        : (nurse.isRejected || nurse.isSuspended ? AppColors.red : AppColors.amber),
                   ),
                 ),
               ),
@@ -475,7 +517,7 @@ class _NurseCard extends StatelessWidget {
                 if (onApprove != null)
                   Expanded(
                     child: PrimaryButton(
-                      label: 'قبول',
+                      label: nurse.isSuspended ? 'إرجاع' : 'قبول',
                       loading: busy,
                       onPressed: busy ? null : onApprove,
                     ),

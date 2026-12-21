@@ -187,6 +187,7 @@ class StaffProfile {
   bool get isApproved => status == 'approved';
   bool get isPending => status == 'pending';
   bool get isRejected => status == 'rejected';
+  bool get isSuspended => status == 'suspended';
 
   factory StaffProfile.fromRow(Map<String, dynamic> row) => StaffProfile(
         userId: (row['user_id'] ?? '').toString(),

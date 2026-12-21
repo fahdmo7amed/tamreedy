@@ -515,10 +515,13 @@ export default function App() {
     }
     if (kind === 'approve' || kind === 'suspend') {
       const status = kind === 'approve' ? 'approved' : 'suspended';
-      if (!confirm(kind === 'approve' ? 'تقبل الممرض؟' : 'توقف الممرض؟')) return;
+      const q = kind === 'approve'
+        ? 'ترجّع/تقبل الممرض؟ الحساب هيرجع يشتغل عادي.'
+        : 'توقف الممرض؟ الحساب هيتقفل ومش هيشوف طلبات. الملف والتقييمات والسجل بيفضلوا زي ما هم، وتقدر ترجّعه من نفس الشاشة.';
+      if (!confirm(q)) return;
       await supabase.rpc('set_nurse_status', { p_user_id: row.user_id, p_status: status });
     } else if (kind === 'delete' && row.user_id) {
-      if (!confirm('تحذف الممرض؟')) return;
+      if (!confirm('حذف نهائي: الملف بيتشال خالص والوصول بيتقطع — مش هيرجع بالترجيع. لو عايز توقفها مؤقتًا استخدم «إيقاف». تأكد؟')) return;
       await supabase.rpc('delete_nurse', { p_user_id: row.user_id });
     } else if (kind === 'delete' && row.id) {
       if (!confirm('تمسح الطلب؟')) return;
