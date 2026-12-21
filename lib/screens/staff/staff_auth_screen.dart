@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -82,25 +81,16 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
   /// السيرة الذاتية: PDF أو صورة.
   Future<void> _pickCv() async {
     try {
-      final FilePickerResult? result = await FilePicker.platform.pickFiles(
+      final List<PlatformFile> files = await FilePicker.pickFiles(
+        dialogTitle: 'السيرة الذاتية (CV)',
         type: FileType.custom,
         allowedExtensions: const <String>['pdf', 'jpg', 'jpeg', 'png'],
-        withData: true,
       );
-      if (result == null || result.files.isEmpty) {
+      if (files.isEmpty) {
         return;
       }
-      final PlatformFile file = result.files.first;
-      Uint8List? bytes = file.bytes;
-      if (bytes == null && file.path != null) {
-        bytes = await File(file.path!).readAsBytes();
-      }
-      if (bytes == null) {
-        if (mounted) {
-          setState(() => _error = 'مش قادرين نقرا الملف. جرب تاني.');
-        }
-        return;
-      }
+      final PlatformFile file = files.first;
+      final Uint8List bytes = await file.readAsBytes();
       final String ext = (file.extension ?? 'pdf').toLowerCase();
       if (mounted) {
         setState(() {
