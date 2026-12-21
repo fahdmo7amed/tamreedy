@@ -44,10 +44,6 @@ class LocalRepository implements AppRepository {
     if (_governorates.isEmpty) {
       _seedGovernorates();
     }
-    if (_nurses.isEmpty) {
-      _seedNurses();
-      _seedDemoVisits();
-    }
     await _persist();
   }
 
@@ -397,8 +393,6 @@ class LocalRepository implements AppRepository {
     _db.clear();
     _ensureShape();
     _seedGovernorates();
-    _seedNurses();
-    _seedDemoVisits();
     await _persist();
   }
 
@@ -406,167 +400,10 @@ class LocalRepository implements AppRepository {
   // بيانات البداية
   // ---------------------------------------------------------------------------
 
-  void _seedNurses() {
-    final List<NurseProfile> demo = <NurseProfile>[
-      const NurseProfile(
-        id: 'nurse-demo-1',
-        name: 'محمود سيد',
-        phone: '01001234567',
-        governorate: 'الجيزة',
-        specialty: 'تمريض عام',
-        years: 8,
-        available: true,
-        verification: VerificationStatus.approved,
-        rating: 4.9,
-        ratingCount: 132,
-        balance: 4250,
-        totalVisits: 64,
-      ),
-      const NurseProfile(
-        id: 'nurse-demo-2',
-        name: 'سارة عبد الله',
-        phone: '01007654321',
-        governorate: 'القاهرة',
-        specialty: 'حقن ومحاليل',
-        years: 5,
-        available: true,
-        verification: VerificationStatus.approved,
-        rating: 4.8,
-        ratingCount: 88,
-        balance: 2100,
-        totalVisits: 41,
-      ),
-      const NurseProfile(
-        id: 'nurse-demo-3',
-        name: 'كريم فؤاد',
-        phone: '01109876543',
-        governorate: 'الإسكندرية',
-        specialty: 'غيار جروح',
-        years: 11,
-        available: false,
-        verification: VerificationStatus.approved,
-        rating: 4.7,
-        ratingCount: 210,
-        balance: 5120,
-        totalVisits: 103,
-      ),
-      const NurseProfile(
-        id: 'nurse-demo-4',
-        name: 'هدى مصطفى',
-        phone: '01201112223',
-        governorate: 'الجيزة',
-        specialty: 'رعاية كبار السن',
-        years: 6,
-        available: false,
-        verification: VerificationStatus.pending,
-        rating: 0,
-        ratingCount: 0,
-        balance: 0,
-        totalVisits: 0,
-      ),
-      const NurseProfile(
-        id: 'nurse-demo-5',
-        name: 'أحمد رجب',
-        phone: '01203334445',
-        governorate: 'القاهرة',
-        specialty: 'تحاليل وعينات',
-        years: 3,
-        available: false,
-        verification: VerificationStatus.pending,
-        rating: 0,
-        ratingCount: 0,
-        balance: 0,
-        totalVisits: 0,
-      ),
-    ];
-    for (final NurseProfile nurse in demo) {
-      _nurses.add(nurse.toJson());
-    }
-  }
+  void _seedNurses() {}
+
 
   /// زيارتان خلصتا + تقييم، عشان شاشة الأرباح ولوحة الإدارة يبقى فيهم محتوى.
-  void _seedDemoVisits() {
-    final DateTime now = DateTime.now();
-    final DateTime today = DateTime(now.year, now.month, now.day);
+  void _seedDemoVisits() {}
 
-    final ServiceRequest first = ServiceRequest(
-      id: 'req-demo-1',
-      clientId: 'client-demo-1',
-      clientName: 'منى إبراهيم',
-      clientPhone: '01005556667',
-      serviceId: 'dressing',
-      serviceName: 'غيار جروح',
-      price: 180,
-      governorate: 'الجيزة',
-      address: '٦ شارع الهرم، الجيزة',
-      day: dayIso(today.subtract(const Duration(days: 2))),
-      slot: '3 - 5 م',
-      status: RequestStatus.completed,
-      nurseId: 'nurse-demo-1',
-      nurseName: 'محمود سيد',
-      arrivalCode: '4127',
-      createdAt: today.subtract(const Duration(days: 2, hours: 3)),
-      updatedAt: today.subtract(const Duration(days: 2, hours: 1)),
-      notes: '',
-    );
-
-    final ServiceRequest second = ServiceRequest(
-      id: 'req-demo-2',
-      clientId: 'client-demo-2',
-      clientName: 'طارق سامي',
-      clientPhone: '01008889990',
-      serviceId: 'injection',
-      serviceName: 'حقن ومحاليل',
-      price: 150,
-      governorate: 'القاهرة',
-      address: '١٢ شارع الجلاء، الدقي',
-      day: dayIso(today.subtract(const Duration(days: 1))),
-      slot: '11 - 1 م',
-      status: RequestStatus.completed,
-      nurseId: 'nurse-demo-1',
-      nurseName: 'محمود سيد',
-      arrivalCode: '8034',
-      createdAt: today.subtract(const Duration(days: 1, hours: 5)),
-      updatedAt: today.subtract(const Duration(days: 1, hours: 3)),
-      notes: '',
-    );
-
-    _requests.add(first.toJson());
-    _requests.add(second.toJson());
-
-    _visits.add(Visit(
-      id: 'visit-demo-1',
-      requestId: first.id,
-      nurseId: 'nurse-demo-1',
-      clientId: first.clientId,
-      serviceName: first.serviceName,
-      amount: first.price,
-      earnings: first.nurseShare,
-      startedAt: today.subtract(const Duration(days: 2, hours: 2)),
-      completedAt: today.subtract(const Duration(days: 2, hours: 1)),
-    ).toJson());
-
-    _visits.add(Visit(
-      id: 'visit-demo-2',
-      requestId: second.id,
-      nurseId: 'nurse-demo-1',
-      clientId: second.clientId,
-      serviceName: second.serviceName,
-      amount: second.price,
-      earnings: second.nurseShare,
-      startedAt: today.subtract(const Duration(days: 1, hours: 4)),
-      completedAt: today.subtract(const Duration(days: 1, hours: 3)),
-    ).toJson());
-
-    _ratings.add(Rating(
-      id: 'rating-demo-1',
-      requestId: first.id,
-      nurseId: 'nurse-demo-1',
-      clientId: first.clientId,
-      stars: 5,
-      tags: const <String>['وصل في الميعاد', 'شغل نظيف'],
-      note: 'شكرًا يا دكتور، تعامل محترم.',
-      createdAt: today.subtract(const Duration(days: 2)),
-    ).toJson());
-  }
 }
