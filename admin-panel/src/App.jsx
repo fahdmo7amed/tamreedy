@@ -427,9 +427,9 @@ export default function App() {
     const { data: pts } = await supabase.rpc('admin_patients');
     setPatients(pts || []);
     const { data: sets } = await supabase.from('app_settings').select('*');
-    const map = {};
-    (sets || []).forEach((r) => { map[r.key] = r.value === true || r.value === 'true'; });
-    setSettings(map);
+    const smap = {};
+    (sets || []).forEach((r) => { smap[r.key] = r.value === true || r.value === 'true'; });
+    setSettings(smap);
     const { data: ratingRows } = await supabase.rpc('nurse_ratings');
     const map = {};
     (ratingRows || []).forEach((r) => { map[r.user_id] = [r.avg_rating, r.ratings_count]; });
