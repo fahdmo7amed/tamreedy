@@ -28,7 +28,7 @@ dependencies:
   # صور الكارنيه والبطاقة عند تسجيل الممرض
   image_picker: ^1.1.2
   # السيرة الذاتية (CV): PDF أو صورة
-  file_picker: ^13.0.0
+  file_picker: ^8.1.2
   # اسم المكان من الإحداثيات (Nominatim)
   http: ^1.2.2
 

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../config/support.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/mint_background.dart';
 import '../../widgets/common.dart';
 import '../staff/staff_account_screen.dart';
 import 'requests_board_screen.dart';
@@ -62,13 +63,16 @@ class _NurseShellState extends State<NurseShell> {
       );
     }
     return Scaffold(
-      backgroundColor: AppColors.cream,
-      body: IndexedStack(
-        index: _index,
-        children: const <Widget>[
-          RequestsBoardScreen(),
-          StaffAccountScreen(),
-        ],
+      backgroundColor: const Color(0xFFEAF5F2),
+      body: MintBackground(
+        quiet: true,
+        child: IndexedStack(
+          index: _index,
+          children: const <Widget>[
+            RequestsBoardScreen(),
+            StaffAccountScreen(),
+          ],
+        ),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/mint_background.dart';
 import '../nurse/requests_board_screen.dart';
 import '../staff/staff_account_screen.dart';
 import 'admin_accounts_screen.dart';
@@ -24,8 +25,10 @@ class _AdminShellState extends State<AdminShell> {
   Widget build(BuildContext context) {
     final AppState state = AppScope.of(context);
     return Scaffold(
-      backgroundColor: AppColors.cream,
-      body: SafeArea(
+      backgroundColor: const Color(0xFFEAF5F2),
+      body: MintBackground(
+        quiet: true,
+        child: SafeArea(
         bottom: false,
         child: Column(
           children: <Widget>[
@@ -63,6 +66,7 @@ class _AdminShellState extends State<AdminShell> {
             ),
           ],
         ),
+      ),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,

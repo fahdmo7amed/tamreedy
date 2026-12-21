@@ -4,6 +4,7 @@ import '../../config/support.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/common.dart';
+import '../../widgets/mint_background.dart';
 import '../../widgets/version_label.dart';
 import '../staff/staff_gate_screen.dart';
 import 'client_account_screen.dart';
@@ -91,8 +92,10 @@ class _ClientShellState extends State<ClientShell> {
     ];
 
     return Scaffold(
-      backgroundColor: AppColors.cream,
-      body: IndexedStack(index: _index, children: pages),
+      backgroundColor: const Color(0xFFDFF3EF),
+      body: MintBackground(
+        child: IndexedStack(index: _index, children: pages),
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: _goTo,
