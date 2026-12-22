@@ -8,6 +8,7 @@ import '../../widgets/common.dart';
 import '../admin/admin_shell.dart';
 import '../nurse/nurse_shell.dart';
 import '../support/support_shell.dart';
+import 'dues_suspended_screen.dart';
 import 'pending_approval_screen.dart';
 import 'staff_auth_screen.dart';
 import 'nurse_gender_gate.dart';
@@ -28,6 +29,7 @@ class _StaffGateScreenState extends State<StaffGateScreen> {
   bool _loading = true;
   String? _error;
   StaffProfile? _profile;
+  Map<String, dynamic>? _dues;
   bool _bridging = false;
 
   @override
@@ -94,6 +96,22 @@ class _StaffGateScreenState extends State<StaffGateScreen> {
             _loading = false;
           });
           return;
+        }
+        // الممرضة: فحص المستحقات المتأخرة (بيوقّف/بيرجّع الحساب من السيرفر).
+        if (profile.role == 'nurse') {
+          final Map<String, dynamic>? dues = await state.remote.nurseDues();
+          if (dues != null && (dues['status'] ?? '') == 'suspended') {
+            final StaffProfile? fresh = await state.remote.currentProfile();
+            if (!mounted) {
+              return;
+            }
+            setState(() {
+              _dues = dues;
+              _profile = fresh ?? profile;
+              _loading = false;
+            });
+            return;
+          }
         }
       }
       // حساب من غير ملف طاقم (زي حساب جوجل): مفيش دخول لباب الطاقم.
@@ -198,6 +216,14 @@ class _StaffGateScreenState extends State<StaffGateScreen> {
         return const SupportShell();
       }
       return PendingApprovalScreen(profile: profile, onSignOut: _signOut);
+    }
+    // موقوفة بسبب مستحقات: شاشة واضحة بالمبلغ وتاريخ الاستحقاق.
+    if (profile.role == 'nurse' &&
+        _dues != null &&
+        (profile.isSuspended || (_dues!['status'] ?? '') == 'suspended') &&
+        (profile.suspendedReason == 'مستحقات متأخرة' ||
+            (_dues!['suspended_reason'] ?? '') == 'مستحقات متأخرة')) {
+      return DuesSuspendedScreen(dues: _dues!, onSignOut: _signOut, onRetry: _load);
     }
     if (profile.isApproved && !widget.adminOnly) {
       // ممرض نوعه فاضي: لازم يحدده قبل أي حاجة، ومفيش تخطي.

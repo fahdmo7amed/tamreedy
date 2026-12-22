@@ -167,7 +167,7 @@ function Requests({ rows, onAction }) {
   );
 }
 
-function Nurses({ rows, stats, onAction }) {
+function Nurses({ rows, stats, dues, onAction }) {
   const [form, setForm] = useState({
     full_name: '', phone: '', email: '', password: '',
     governorate: 'القاهرة', markaz: '', gender: 'female',
@@ -198,7 +198,7 @@ function Nurses({ rows, stats, onAction }) {
     </div>
     <table>
       <thead>
-        <tr><th>الصورة</th><th>الاسم</th><th>التليفون</th><th>المكان</th><th>الحالة</th><th>التقييم</th><th>الكارنيه</th><th>إجراءات</th></tr>
+        <tr><th>الصورة</th><th>الاسم</th><th>التليفون</th><th>المكان</th><th>الحالة</th><th>مستحقات</th><th>التقييم</th><th>الكارنيه</th><th>إجراءات</th></tr>
       </thead>
       <tbody>
         {rows.map((n) => {
@@ -210,6 +210,21 @@ function Nurses({ rows, stats, onAction }) {
               <td dir="ltr">{n.phone}</td>
               <td>{n.governorate}{n.markaz ? ` · ${n.markaz}` : ''}</td>
               <td>{n.status === 'approved' ? 'معتمد' : n.status === 'pending' ? 'منتظر' : n.status === 'suspended' ? 'موقوف' : 'مرفوض'}</td>
+              <td>
+                {(() => {
+                  const d = dues[n.user_id];
+                  if (!d || !(Number(d.total_due) > 0)) return <span>—</span>;
+                  return (
+                    <span>
+                      {Number(d.total_due).toFixed(0)} ج.م
+                      {d.due_date ? <small> · مستحق {d.due_date}</small> : null}
+                      {Number(d.days_late) > 0 ? <small> · متأخر {d.days_late} يوم</small> : null}
+                      <br />
+                      <button onClick={() => onAction('settleDues', n)}>تم السداد</button>
+                    </span>
+                  );
+                })()}
+              </td>
               <td>{st && st[1] ? `${st[0]} من ٥ (${st[1]})` : '—'}</td>
               <td className="docs">
                 <Doc path={n.id_card_path} label="كارنيه" />
@@ -407,10 +422,11 @@ const SWITCHES = [
   ['feature_map', 'الخريطة والدبوس'],
   ['feature_supplies', 'المستلزمات مع الطلب'],
   ['feature_nurse_signup', 'تسجيل ممرضين جدد'],
+  ['nurse_dues_enforce', 'إيقاف الممرضين المتأخرين'],
   ['maintenance', 'إيقاف الخدمة مؤقتًا (صيانة)'],
 ];
 
-function Control({ settings, services, products, onAction }) {
+function Control({ settings, graceDays, services, products, onAction }) {
   return (
     <>
       <h2>المفاتيح</h2>
@@ -430,6 +446,20 @@ function Control({ settings, services, products, onAction }) {
           ))}
         </tbody>
       </table>
+      <h2>مستحقات الممرضين</h2>
+      <table>
+        <thead><tr><th>الإعداد</th><th>القيمة</th><th>إجراءات</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>مدة السماح قبل الإيقاف (أيام)</td>
+            <td>{graceDays ?? 7} يوم</td>
+            <td className="actions">
+              <button onClick={() => onAction('grace', { value: graceDays ?? 7 })}>تعديل</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p>الممرضة اللي عليها مستحقات (نصيب المنصة على زياراتها) متأخرة أكتر من مدة السماح بيتوقف حسابها تلقائيًا، وبيرجع معتمد أول ما تسجّل «تم السداد».</p>
       <h2>خدمات</h2>
       <table>
         <thead><tr><th>الخدمة</th><th>القسم</th><th>السعر</th><th>الحالة</th><th>إجراءات</th></tr></thead>
@@ -471,6 +501,8 @@ export default function App() {
   const [dash, setDash] = useState(null);
   const [requests, setRequests] = useState([]);
   const [nurses, setNurses] = useState([]);
+  const [dues, setDues] = useState({});
+  const [graceDays, setGraceDays] = useState(7);
   const [team, setTeam] = useState([]);
   const [stats, setStats] = useState({});
   const [accounts, setAccounts] = useState(null);
@@ -496,6 +528,13 @@ export default function App() {
     setRequests(reqRows || []);
     const { data: nurseRows } = await supabase.from('profiles').select('*').eq('role', 'nurse').order('created_at', { ascending: false });
     setNurses(nurseRows || []);
+    // مستحقات كل ممرضة (نصيب المنصة المتأخر) — من نفس مصدر الحقيقة على السيرفر.
+    const duesMap = {};
+    await Promise.all((nurseRows || []).map(async (n) => {
+      const { data: d } = await supabase.rpc('admin_nurse_dues', { p_user_id: n.user_id });
+      if (d) duesMap[n.user_id] = d;
+    }));
+    setDues(duesMap);
     const { data: teamRows } = await supabase.from('profiles').select('*').in('role', ['nurse', 'support']).order('created_at', { ascending: false });
     setTeam(teamRows || []);
     const { data: acct } = await supabase.rpc('admin_accounts');
@@ -510,6 +549,8 @@ export default function App() {
     const smap = {};
     (sets || []).forEach((r) => { smap[r.key] = r.value === true || r.value === 'true'; });
     setSettings(smap);
+    const graceRow = (sets || []).find((r) => r.key === 'nurse_dues_grace_days');
+    if (graceRow) setGraceDays(Number(graceRow.value) || 7);
     const { data: ratingRows } = await supabase.rpc('nurse_ratings');
     const map = {};
     (ratingRows || []).forEach((r) => { map[r.user_id] = [r.avg_rating, r.ratings_count]; });
@@ -529,6 +570,23 @@ export default function App() {
     }
     if (kind === 'paid') {
       await supabase.rpc('admin_mark_paid', { p_id: row.id, p_value: !row.paid_nurse_at });
+      load();
+      return;
+    }
+    if (kind === 'settleDues') {
+      if (!confirm(`تسجيل مستحقات ${row.full_name || row.email} كمدفوعة؟ الحساب هيرجع معتمد لو كان موقوف بسببها.`)) return;
+      await supabase.rpc('admin_settle_nurse_dues', { p_user_id: row.user_id });
+      setNotice('اتسجلت مدفوعة');
+      load();
+      return;
+    }
+    if (kind === 'grace') {
+      const days = prompt('مدة السماح بالأيام قبل إيقاف الممرضة (0 = إيقاف فوري)', String(row.value ?? 7));
+      if (days === null) return;
+      const n = Number(days);
+      if (!Number.isFinite(n) || n < 0) { setNotice('اكتب رقم صحيح'); return; }
+      await supabase.rpc('admin_set_setting', { p_key: 'nurse_dues_grace_days', p_value: n });
+      setNotice('اتحفظ');
       load();
       return;
     }
@@ -711,10 +769,10 @@ export default function App() {
       <main>
         {tab === 'dashboard' && <Dashboard data={dash} />}
         {tab === 'requests' && <Requests rows={requests} onAction={act} />}
-        {tab === 'nurses' && <Nurses rows={nurses} stats={stats} onAction={act} />}
+        {tab === 'nurses' && <Nurses rows={nurses} stats={stats} dues={dues} onAction={act} />}
         {tab === 'team' && <Team rows={team} onAction={act} />}
         {tab === 'accounts' && <Accounts data={accounts} services={services} products={products} onAction={act} />}
-        {tab === 'control' && <Control settings={settings} services={services} products={products} onAction={act} />}
+        {tab === 'control' && <Control settings={settings} graceDays={graceDays} services={services} products={products} onAction={act} />}
       </main>
     </div>
   );

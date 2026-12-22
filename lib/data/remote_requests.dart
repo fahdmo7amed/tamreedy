@@ -163,6 +163,7 @@ class StaffProfile {
     this.avatarPath,
     this.cvPath,
     this.gender,
+    this.suspendedReason,
   });
 
   final String userId;
@@ -179,6 +180,9 @@ class StaffProfile {
   final String? avatarPath;
   final String? cvPath;
   final String? gender;
+
+  /// سبب الإيقاف لو الحساب موقوف (مثلاً «مستحقات متأخرة»).
+  final String? suspendedReason;
 
   String get genderLabel => gender == 'female' ? 'ممرضة' : (gender == 'male' ? 'ممرض' : 'غير محدد');
 
@@ -217,6 +221,7 @@ class StaffProfile {
         avatarPath: row['avatar_path']?.toString(),
         cvPath: row['cv_path']?.toString(),
         gender: row['gender']?.toString(),
+        suspendedReason: row['suspended_reason']?.toString(),
       );
 }
 
@@ -531,6 +536,39 @@ class RemoteRequests {
   Future<Map<String, dynamic>?> myEarnings() async {
     try {
       final dynamic res = await _db.rpc('my_earnings');
+      return res is Map ? Map<String, dynamic>.from(res) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// مستحقات المنصة على الممرضة (نصيب المنصة على زياراتها المكتملة)
+  /// وحالة الإيقاف. بتتنادى عند الدخول وفتح لوحة الممرض.
+  Future<Map<String, dynamic>?> nurseDues() async {
+    try {
+      final dynamic res = await _db.rpc('nurse_dues_check');
+      return res is Map ? Map<String, dynamic>.from(res) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// المشرف: مستحقات ممرضة معيّنة.
+  Future<Map<String, dynamic>?> adminNurseDues(String userId) async {
+    try {
+      final dynamic res =
+          await _db.rpc('admin_nurse_dues', params: <String, dynamic>{'p_user_id': userId});
+      return res is Map ? Map<String, dynamic>.from(res) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// المشرف: «تم السداد» — بيسجّل المستحقات مدفوعة وبيرجّع الحساب معتمد.
+  Future<Map<String, dynamic>?> adminSettleNurseDues(String userId) async {
+    try {
+      final dynamic res = await _db
+          .rpc('admin_settle_nurse_dues', params: <String, dynamic>{'p_user_id': userId});
       return res is Map ? Map<String, dynamic>.from(res) : null;
     } catch (_) {
       return null;

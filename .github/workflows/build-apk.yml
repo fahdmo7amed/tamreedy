@@ -53,11 +53,11 @@ jobs:
         with:
           name: tamreedy-apk
           path: build/app/outputs/flutter-apk/app-release.apk
-      - name: Publish ARM APK to release v1.11.1
+      - name: Publish ARM APK to release v1.12.0
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v1.11.1 >/dev/null 2>&1 || gh release create v1.11.1 \
-            --title "تمريضي 1.11.1" \
+          gh release view v1.12.0 >/dev/null 2>&1 || gh release create v1.12.0 \
+            --title "تمريضي 1.12.0" \
             --notes "دور «خدمة العملاء»: حساب من المشرف بيشوف الطلبات ببيانات التواصل، بيكتب ملاحظة متابعة، وبيعلّمها خلصت. من غير أسعار ولا حسابات ولا ممرضين ولا إعدادات. المشرف بيدير الفريق (ممرضين + خدمة عملاء) من التطبيق ومن اللوحة."
-          gh release upload v1.11.1 build/app/outputs/flutter-apk/app-arm-arm64-release.apk --clobber
+          gh release upload v1.12.0 build/app/outputs/flutter-apk/app-arm-arm64-release.apk --clobber
