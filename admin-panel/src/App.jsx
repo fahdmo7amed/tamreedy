@@ -219,6 +219,7 @@ function Nurses({ rows, stats, dues, onAction }) {
                       {Number(d.total_due).toFixed(0)} ج.م
                       {d.due_date ? <small> · مستحق {d.due_date}</small> : null}
                       {Number(d.days_late) > 0 ? <small> · متأخر {d.days_late} يوم</small> : null}
+                      {d.last_closed_at ? <small> · آخر زيارة مقفولة {new Date(d.last_closed_at).toLocaleDateString('ar-EG')}</small> : null}
                       <br />
                       <button onClick={() => onAction('settleDues', n)}>تم السداد</button>
                     </span>
@@ -321,7 +322,7 @@ function Doc({ path, label }) {
   return url ? <a href={url} target="_blank" rel="noreferrer">{label}</a> : <span className="muted">…</span>;
 }
 
-function Accounts({ data, services, products, onAction }) {
+function Accounts({ data, services, products, closed, onAction }) {
   if (!data) return <p className="muted">بنحمّل…</p>;
   return (
     <>
@@ -383,7 +384,7 @@ function Accounts({ data, services, products, onAction }) {
       </table>
       <h2>الزيارات المكتملة</h2>
       <table>
-        <thead><tr><th>المريض</th><th>الخدمة</th><th>المكان</th><th>الممرض</th><th>السعر</th><th>الدفع</th><th>للممرض</th><th>للمنصة</th><th>اتحصّل</th><th>اتدفع</th></tr></thead>
+        <thead><tr><th>المريض</th><th>الخدمة</th><th>المكان</th><th>الممرض</th><th>السعر</th><th>الدفع</th><th>للممرض</th><th>للمنصة</th><th>اتقفلت في</th><th>اتحصّل</th><th>اتدفع</th></tr></thead>
         <tbody>
           {(data.rows || []).map((r) => (
             <tr key={r.id}>
@@ -397,6 +398,12 @@ function Accounts({ data, services, products, onAction }) {
               <td>{r.payment_method === 'wallet' ? 'محفظة' : r.payment_method === 'instapay' ? 'إنستا باي' : r.payment_method === 'visa' ? 'فيزا' : 'كاش'}</td>
               <td>{r.nurse_share_amount ?? 0}</td>
               <td>{r.platform_share_amount ?? 0}</td>
+              <td>{(() => {
+                const c = closed[r.id];
+                if (!c) return <span title="اتقفلت قبل ما نسجّل وقت الإقفال">تاريخ غير معروف</span>;
+                const d = new Date(c);
+                return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
+              })()}</td>
               <td><button onClick={() => onAction('collected', r)}>{r.collected_at ? 'اتحصّل ✓' : 'علّم'}</button></td>
               <td><button onClick={() => onAction('paid', r)}>{r.paid_nurse_at ? 'اتدفع ✓' : 'علّم'}</button></td>
             </tr>
@@ -503,6 +510,7 @@ export default function App() {
   const [nurses, setNurses] = useState([]);
   const [dues, setDues] = useState({});
   const [graceDays, setGraceDays] = useState(7);
+  const [closed, setClosed] = useState({});
   const [team, setTeam] = useState([]);
   const [stats, setStats] = useState({});
   const [accounts, setAccounts] = useState(null);
@@ -539,6 +547,8 @@ export default function App() {
     setTeam(teamRows || []);
     const { data: acct } = await supabase.rpc('admin_accounts');
     setAccounts(acct);
+    const { data: closedMap } = await supabase.rpc('admin_visit_closed');
+    setClosed(closedMap || {});
     const { data: svc } = await supabase.from('services').select('*').order('name');
     setServices(svc || []);
     const { data: prods } = await supabase.from('products').select('*').order('category');
@@ -771,7 +781,7 @@ export default function App() {
         {tab === 'requests' && <Requests rows={requests} onAction={act} />}
         {tab === 'nurses' && <Nurses rows={nurses} stats={stats} dues={dues} onAction={act} />}
         {tab === 'team' && <Team rows={team} onAction={act} />}
-        {tab === 'accounts' && <Accounts data={accounts} services={services} products={products} onAction={act} />}
+        {tab === 'accounts' && <Accounts data={accounts} services={services} products={products} closed={closed} onAction={act} />}
         {tab === 'control' && <Control settings={settings} graceDays={graceDays} services={services} products={products} onAction={act} />}
       </main>
     </div>
