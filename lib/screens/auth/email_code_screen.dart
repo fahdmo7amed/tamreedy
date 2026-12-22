@@ -136,6 +136,10 @@ class _EmailCodeScreenState extends State<EmailCodeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // شاشة الكود بتشتغل بس لما يكون فيه SMTP مظبط (المفتاح من لوحة التحكم).
+    // من غير SMTP، Supabase بيبعت لينك، فبنوري التعليمات باللينك بدل خانة الكود.
+    final bool codeMode = AppScope.read(context).settings['email_code'] == true;
+    final bool showCodeField = codeMode && _showCode;
     return MintScaffold(
       appBar: AppBar(title: const Text('تأكيد الإيميل')),
       body: ScreenBody(
@@ -145,15 +149,23 @@ class _EmailCodeScreenState extends State<EmailCodeScreen> {
           children: <Widget>[
             const Icon(Icons.mark_email_read_outlined, size: 52, color: AppColors.gold),
             const SizedBox(height: 14),
-            Text(widget.title, style: Theme.of(context).textTheme.headlineMedium),
+            Text(
+              codeMode ? widget.title : 'فعّل إيميلك',
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
             const SizedBox(height: 8),
             Text(
-              'بعتنا كود ٦ أرقام على ${widget.email}. اكتبه تحت وكمّل.',
+              codeMode
+                  ? 'بعتنا كود ٦ أرقام على ${widget.email}. اكتبه تحت وكمّل.'
+                  : 'بعتنا رسالة على ${widget.email}. افتحها واضغط على اللينك اللي فيها، '
+                      'وهترجع للتطبيق وانت داخل على طول.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 6),
             Text(
-              'الكود بيخلص بعد شوية، وتقدر تطلب واحد جديد. مش لاقي الرسالة؟ بص في الـSpam.',
+              codeMode
+                  ? 'الكود بيخلص بعد شوية، وتقدر تطلب واحد جديد. مش لاقي الرسالة؟ بص في الـSpam.'
+                  : 'مش لاقي الرسالة؟ بص في الـSpam الأول.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             if (_error != null) ...<Widget>[
@@ -168,7 +180,7 @@ class _EmailCodeScreenState extends State<EmailCodeScreen> {
               onPressed: (_busy || _seconds > 0) ? null : _resend,
             ),
             const SizedBox(height: 10),
-            if (!_showCode)
+            if (!showCodeField && codeMode)
               TextButton(
                 onPressed: _busy ? null : () => setState(() => _showCode = true),
                 child: const Text(
@@ -182,6 +194,7 @@ class _EmailCodeScreenState extends State<EmailCodeScreen> {
                 ),
               )
             else ...<Widget>[
+              if (showCodeField) ...<Widget>[
               TextField(
                 controller: _code,
                 keyboardType: TextInputType.number,
@@ -209,6 +222,7 @@ class _EmailCodeScreenState extends State<EmailCodeScreen> {
                 loading: _busy,
                 onPressed: _busy ? null : _verify,
               ),
+              ],
             ],
             const SizedBox(height: 8),
             TextButton(

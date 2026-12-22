@@ -147,7 +147,7 @@ class AppState extends ChangeNotifier {
         clientPhone: patientProfile?.phone ?? '',
         serviceId: '',
         serviceName: (row['service_type'] ?? '').toString(),
-        price: ((row['total_amount'] ?? row['service_price'] ?? 0) as num).toDouble(),
+        price: ((row['total_amount'] ?? row['service_price'] ?? 0) as num).round(),
         governorate: (row['governorate'] ?? '').toString(),
         address: (row['address'] ?? '').toString(),
         day: dayIso(created),
