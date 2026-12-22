@@ -22,7 +22,7 @@ class _NurseShellState extends State<NurseShell> {
   @override
   Widget build(BuildContext context) {
     final AppState state = AppScope.of(context);
-    if (state.on('maintenance') == false) {
+    if (state.settings['maintenance'] == true) {
       return Scaffold(
         backgroundColor: const Color(0xFFDFF3EF),
         body: SafeArea(
@@ -43,7 +43,9 @@ class _NurseShellState extends State<NurseShell> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'لو محتاج حاجة كلّم المشرف على $kSupportContact',
+                  kSupportContact.isEmpty
+                      ? 'لو محتاج حاجة كلّم المشرف'
+                      : 'لو محتاج حاجة كلّم المشرف على $kSupportContact',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: AppColors.muted,
