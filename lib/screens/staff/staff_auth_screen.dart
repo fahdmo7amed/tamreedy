@@ -11,7 +11,7 @@ import '../../state/app_state.dart';
 import '../../utils/phone.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/common.dart';
-import 'email_code_screen.dart';
+import '../auth/email_code_screen.dart';
 
 /// تسجيل دخول الطاقم (مشرف/ممرض) أو تسجيل ممرض جديد.
 class StaffAuthScreen extends StatefulWidget {

@@ -21,7 +21,7 @@ class EmailCodeScreen extends StatefulWidget {
     required this.email,
     required this.onVerified,
     this.type = OtpType.signup,
-    this.title = 'فعّل إيميلك',
+    this.title = 'اكتب الكود اللي وصلك على الإيميل',
   });
 
   final String email;
@@ -38,7 +38,7 @@ class _EmailCodeScreenState extends State<EmailCodeScreen> {
   Timer? _timer;
   int _seconds = 60;
   bool _busy = false;
-  bool _showCode = false;
+  bool _showCode = true;
   String? _error;
 
   @override
@@ -148,13 +148,12 @@ class _EmailCodeScreenState extends State<EmailCodeScreen> {
             Text(widget.title, style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 8),
             Text(
-              'بعتنا رسالة على ${widget.email}. افتحها واضغط على اللينك اللي فيها، '
-              'وهترجع للتطبيق وانت داخل على طول.',
+              'بعتنا كود ٦ أرقام على ${widget.email}. اكتبه تحت وكمّل.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 6),
             Text(
-              'مش لاقي الرسالة؟ بص في الـSpam الأول.',
+              'الكود بيخلص بعد شوية، وتقدر تطلب واحد جديد. مش لاقي الرسالة؟ بص في الـSpam.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             if (_error != null) ...<Widget>[
@@ -198,6 +197,11 @@ class _EmailCodeScreenState extends State<EmailCodeScreen> {
                   color: AppColors.navy,
                 ),
                 decoration: const InputDecoration(counterText: '', hintText: '——————'),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'أو افتح الرسالة واضغط على اللينك اللي فيها — هيرجعك للتطبيق وانت داخل.',
+                style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 10),
               PrimaryButton(

@@ -158,6 +158,7 @@ class AppState extends ChangeNotifier {
         arrivalCode: '',
         createdAt: created,
         updatedAt: created,
+        notes: (row['notes'] ?? '').toString(),
       ));
     }
     merged.sort((ServiceRequest a, ServiceRequest b) => b.createdAt.compareTo(a.createdAt));
