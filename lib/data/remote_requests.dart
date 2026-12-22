@@ -263,6 +263,9 @@ class RemoteRequests {
 
   SupabaseClient get _db => Supabase.instance.client;
 
+  /// لينك تأكيد الإيميل/استعادة الباسورد بيرجع على التطبيق نفسه.
+  static const String emailRedirect = 'com.tamreedy.tamreedy://confirm';
+
   // ---------------------------------------------------------------------------
   // دخول الطاقم (مشرف/ممرض). المريض مش محتاج حساب.
   // ---------------------------------------------------------------------------
@@ -285,6 +288,136 @@ class RemoteRequests {
       throw BackendUnavailable(_authMessage(error.message));
     } catch (_) {
       throw const BackendUnavailable(_offlineMessage);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // حساب المريض: إيميل وباسورد على Supabase Auth.
+  // ---------------------------------------------------------------------------
+
+  /// إنشاء حساب مريض. بيرجع true لو الجلسة اتفتحت على طول،
+  /// وfalse لو السيرفر بيطلب تأكيد الإيميل.
+  Future<bool> signUpPatient({
+    required String email,
+    required String password,
+    required String fullName,
+    required String phone,
+    required String governorate,
+    String? markaz,
+  }) async {
+    if (!_ready) {
+      throw const BackendUnavailable(_notConfiguredMessage);
+    }
+    try {
+      final AuthResponse response = await _db.auth.signUp(
+        email: email.trim(),
+        password: password,
+        data: <String, dynamic>{
+          'full_name': fullName.trim(),
+          'phone': phone.trim(),
+          'role': 'patient',
+        },
+        emailRedirectTo: emailRedirect,
+      );
+      if (response.session != null) {
+        return true;
+      }
+      return false;
+    } on AuthException catch (error) {
+      throw BackendUnavailable(_authMessage(error.message));
+    } catch (_) {
+      throw const BackendUnavailable(_offlineMessage);
+    }
+  }
+
+  Future<void> signInPatient({required String email, required String password}) async {
+    await signIn(email: email, password: password);
+  }
+
+  /// تأكيد الكود اللي وصّل على الإيميل (٦ أرقام). بيرجع true لو الجلسة اتفتحت.
+  Future<bool> verifyEmailCode({
+    required String email,
+    required String token,
+    OtpType type = OtpType.signup,
+  }) async {
+    if (!_ready) {
+      throw const BackendUnavailable(_notConfiguredMessage);
+    }
+    try {
+      final AuthResponse response = await _db.auth.verifyOTP(
+        email: email.trim(),
+        token: token.trim(),
+        type: type,
+      );
+      return response.session != null;
+    } on AuthException catch (error) {
+      final String m = error.message.toLowerCase();
+      if (m.contains('expired')) {
+        throw const BackendUnavailable('الكود انتهت صلاحيته. ابعت كود جديد.');
+      }
+      if (m.contains('invalid') || m.contains('token')) {
+        throw const BackendUnavailable('الكود غلط. اتأكد منه وجرب تاني.');
+      }
+      throw BackendUnavailable(_authMessage(error.message));
+    } catch (_) {
+      throw const BackendUnavailable(_offlineMessage);
+    }
+  }
+
+  /// «نسيت الباسورد»: بيبعت كود ٦ أرقام على الإيميل.
+  Future<void> requestPasswordReset(String email) async {
+    if (!_ready) {
+      throw const BackendUnavailable(_notConfiguredMessage);
+    }
+    try {
+      await _db.auth.resetPasswordForEmail(email.trim(), redirectTo: emailRedirect);
+    } on AuthException catch (error) {
+      throw BackendUnavailable(_authMessage(error.message));
+    } catch (_) {
+      throw const BackendUnavailable('مش قادرين نبعت الكود دلوقتي. جرب تاني.');
+    }
+  }
+
+  /// بعد تأكيد كود الاستعادة: باسورد جديد.
+  Future<void> updatePassword(String newPassword) async {
+    try {
+      await _db.auth.updateUser(UserAttributes(password: newPassword));
+    } on AuthException catch (error) {
+      throw BackendUnavailable(_authMessage(error.message));
+    } catch (_) {
+      throw const BackendUnavailable('مش قادرين نحفظ كلمة السر. جرب تاني.');
+    }
+  }
+
+  /// إعادة إرسال كود التفعيل (أو كود الاستعادة).
+  Future<void> resendConfirmation(String email, {OtpType type = OtpType.signup}) async {
+    if (!_ready) {
+      throw const BackendUnavailable(_notConfiguredMessage);
+    }
+    try {
+      await _db.auth.resend(type: type, email: email.trim(), emailRedirectTo: emailRedirect);
+    } on AuthException catch (error) {
+      throw BackendUnavailable(_authMessage(error.message));
+    } catch (_) {
+      throw const BackendUnavailable('مش قادرين نبعت الرسالة دلوقتي. جرب تاني.');
+    }
+  }
+
+  /// طلبات المريض من السيرفر (بتشتغل على أي جهاز بعد الدخول).
+  Future<List<Map<String, dynamic>>> myOrders() async {
+    if (!_ready || session == null) {
+      return const <Map<String, dynamic>>[];
+    }
+    try {
+      final dynamic res = await _db.rpc('my_orders');
+      if (res is List) {
+        return res
+            .map((dynamic r) => Map<String, dynamic>.from(r as Map))
+            .toList(growable: false);
+      }
+      return const <Map<String, dynamic>>[];
+    } catch (_) {
+      return const <Map<String, dynamic>>[];
     }
   }
 
@@ -770,6 +903,7 @@ class RemoteRequests {
         'p_governorate': profile['governorate'],
         'p_markaz': profile['markaz'],
         'p_address': profile['address'],
+        'p_email': profile['email'],
       });
     } catch (_) {
       // أوفلاين: البيانات محفوظة على الجهاز وهتترفع مع أول طلب ناجح.
@@ -876,6 +1010,59 @@ class RemoteRequests {
           .toList(growable: false);
     } catch (_) {
       return const <Map<String, dynamic>>[];
+    }
+  }
+
+  /// تسجيل طاقم: بيفتح حساب Auth بس. الملف بيتكتب بعد تأكيد الكود.
+  Future<void> signUpStaffAuth({
+    required String email,
+    required String password,
+    required String fullName,
+  }) async {
+    if (!_ready) {
+      throw const BackendUnavailable(_notConfiguredMessage);
+    }
+    try {
+      await _db.auth.signUp(
+        email: email.trim(),
+        password: password,
+        data: <String, dynamic>{'full_name': fullName.trim()},
+      );
+    } on AuthException catch (error) {
+      throw BackendUnavailable(_authMessage(error.message));
+    } catch (_) {
+      throw const BackendUnavailable(_offlineMessage);
+    }
+  }
+
+  /// ملف الطاقم بعد ما الإيميل يتأكد (الجلسة موجودة وقتها).
+  Future<void> insertStaffProfile({
+    required String fullName,
+    required String phone,
+    String? governorate,
+    String? markaz,
+    String? gender,
+    String role = 'nurse',
+  }) async {
+    final String? uid = currentUserId;
+    final String? email = session?.user.email;
+    if (uid == null) {
+      throw const BackendUnavailable('سجّل دخول الأول.');
+    }
+    try {
+      await _db.from('profiles').insert(<String, dynamic>{
+        'user_id': uid,
+        'email': email,
+        'role': role,
+        'status': 'pending',
+        if (gender != null) 'gender': gender,
+        'full_name': fullName.trim(),
+        'phone': phone.trim(),
+        if (governorate != null && governorate.isNotEmpty) 'governorate': governorate,
+        if (markaz != null && markaz.isNotEmpty) 'markaz': markaz,
+      });
+    } catch (_) {
+      throw const BackendUnavailable('الحساب اتأكد بس الملف ما اتسجلش. جرب تدخل تاني.');
     }
   }
 

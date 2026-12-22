@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../data/catalog.dart';
@@ -10,6 +11,7 @@ import '../../state/app_state.dart';
 import '../../utils/phone.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/common.dart';
+import 'email_code_screen.dart';
 
 /// تسجيل دخول الطاقم (مشرف/ممرض) أو تسجيل ممرض جديد.
 class StaffAuthScreen extends StatefulWidget {
@@ -141,58 +143,42 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
     });
     try {
       if (_signUp) {
-        await remote.signUp(
+        final String phone = normalizeEgyptianMobile(_phone.text) ?? _phone.text.trim();
+        await remote.signUpStaffAuth(
           email: _email.text,
           password: _password.text,
           fullName: _name.text,
-          phone: normalizeEgyptianMobile(_phone.text) ?? _phone.text.trim(),
-          role: _role,
-          governorate: _role == 'nurse' ? _governorate : null,
-          markaz: _role == 'nurse' ? _markaz : null,
-          gender: _role == 'nurse' ? _gender : null,
         );
-        // الصور بترفع بعد ما الحساب يتعمل. لو فشلت، الحساب بيفضل موجود
-        // والمشرف بيشوف إن مفيش صور.
-        final String? uid = remote.currentUserId;
-        if (uid != null &&
-            (_idCardBytes != null || _nationalIdBytes != null || _avatarBytes != null)) {
-          try {
-            final String? idPath = _idCardBytes == null
-                ? null
-                : await remote.uploadNurseImage(
-                    userId: uid, kind: 'id_card', bytes: _idCardBytes!);
-            final String? natPath = _nationalIdBytes == null
-                ? null
-                : await remote.uploadNurseImage(
-                    userId: uid, kind: 'national_id', bytes: _nationalIdBytes!);
-            final String? avatarPath = _avatarBytes == null
-                ? null
-                : await remote.uploadNurseImage(
-                    userId: uid, kind: 'avatar', bytes: _avatarBytes!);
-            await remote.setMyIds(
-              idCardPath: idPath,
-              nationalIdPath: natPath,
-              avatarPath: avatarPath,
-            );
-          } on BackendUnavailable {
-            // الحساب اتعمل بالفعل؛ منعرضش خطأ قاتل.
-          }
+        if (!mounted) {
+          return;
         }
-        // السيرة الذاتية: لو الرفع فشل، الحساب بيفضل موجود والمشرف بيشوف «مفيش CV».
-        if (uid != null && _cvBytes != null) {
-          try {
-            final String path = await remote.uploadNurseImage(
-              userId: uid,
-              kind: 'cv',
-              bytes: _cvBytes!,
-              extension: _cvExt,
-              contentType: _cvExt == 'pdf' ? 'application/pdf' : 'image/$_cvExt',
-            );
-            await remote.setMyIds(cvPath: path);
-          } on BackendUnavailable {
-            // الحساب اتعمل بالفعل.
-          }
+        setState(() => _busy = false);
+        // كود ٦ أرقام على الإيميل، وبعد التأكيد بيتكتب ملف الطاقم.
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (BuildContext ctx) => EmailCodeScreen(
+              email: _email.text.trim(),
+              onVerified: () async {
+                await remote.insertStaffProfile(
+                  fullName: _name.text,
+                  phone: phone,
+                  role: _role,
+                  governorate: _role == 'nurse' ? _governorate : null,
+                  markaz: _role == 'nurse' ? _markaz : null,
+                  gender: _role == 'nurse' ? _gender : null,
+                );
+                await _uploadDocs(remote);
+                if (ctx.mounted) {
+                  Navigator.of(ctx).popUntil((Route<dynamic> r) => r.isFirst);
+                }
+              },
+            ),
+          ),
+        );
+        if (mounted) {
+          widget.onSignedIn();
         }
+        return;
       } else {
         await remote.signIn(email: _email.text, password: _password.text);
       }
@@ -207,6 +193,49 @@ class _StaffAuthScreenState extends State<StaffAuthScreen> {
     } finally {
       if (mounted) {
         setState(() => _busy = false);
+      }
+    }
+  }
+
+  /// صور التوثيق والـCV بعد تأكيد الإيميل. لو فشلت، الحساب بيفضل موجود.
+  Future<void> _uploadDocs(RemoteRequests remote) async {
+    final String? uid = remote.currentUserId;
+    if (uid == null) {
+      return;
+    }
+    if (_idCardBytes != null || _nationalIdBytes != null || _avatarBytes != null) {
+      try {
+        final String? idPath = _idCardBytes == null
+            ? null
+            : await remote.uploadNurseImage(userId: uid, kind: 'id_card', bytes: _idCardBytes!);
+        final String? natPath = _nationalIdBytes == null
+            ? null
+            : await remote.uploadNurseImage(
+                userId: uid, kind: 'national_id', bytes: _nationalIdBytes!);
+        final String? avatarPath = _avatarBytes == null
+            ? null
+            : await remote.uploadNurseImage(userId: uid, kind: 'avatar', bytes: _avatarBytes!);
+        await remote.setMyIds(
+          idCardPath: idPath,
+          nationalIdPath: natPath,
+          avatarPath: avatarPath,
+        );
+      } on BackendUnavailable {
+        // الحساب اتعمل بالفعل.
+      }
+    }
+    if (_cvBytes != null) {
+      try {
+        final String path = await remote.uploadNurseImage(
+          userId: uid,
+          kind: 'cv',
+          bytes: _cvBytes!,
+          extension: _cvExt,
+          contentType: _cvExt == 'pdf' ? 'application/pdf' : 'image/$_cvExt',
+        );
+        await remote.setMyIds(cvPath: path);
+      } on BackendUnavailable {
+        // الحساب اتعمل بالفعل.
       }
     }
   }

@@ -4,7 +4,7 @@ import '../../data/models.dart';
 import '../../state/app_state.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/common.dart';
-import 'auth/phone_screen.dart';
+import 'auth/patient_auth_screen.dart';
 import 'staff/staff_gate_screen.dart';
 import '../../widgets/mint_background.dart';
 
@@ -87,7 +87,11 @@ class RoleChoiceScreen extends StatelessWidget {
 
   void _openAuth(BuildContext context, UserRole role) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (BuildContext context) => PhoneScreen(role: role)),
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => role == UserRole.client
+            ? const PatientAuthScreen()
+            : const PatientAuthScreen(startWithSignUp: true),
+      ),
     );
   }
 }

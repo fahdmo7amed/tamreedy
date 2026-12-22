@@ -22,7 +22,6 @@ class _PhoneScreenState extends State<PhoneScreen> {
   final TextEditingController _name = TextEditingController();
   final TextEditingController _phone = TextEditingController();
   String? _error;
-
   @override
   void dispose() {
     _name.dispose();

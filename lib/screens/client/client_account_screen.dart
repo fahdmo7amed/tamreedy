@@ -159,6 +159,12 @@ class ClientAccountScreen extends StatelessWidget {
                 ),
                 const Divider(height: 1),
                 _MenuRow(
+                  icon: Icons.lock_reset_rounded,
+                  title: 'تغيير كلمة السر',
+                  onTap: () => _changePassword(context, state),
+                ),
+                const Divider(height: 1),
+                _MenuRow(
                   icon: Icons.logout_rounded,
                   title: 'تسجيل خروج',
                   danger: true,
@@ -182,6 +188,52 @@ class ClientAccountScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// تغيير كلمة السر من داخل التطبيق (بعد لينك استعادة الباسورد مثلاً).
+  Future<void> _changePassword(BuildContext context, AppState state) async {
+    final TextEditingController fresh = TextEditingController();
+    final bool? save = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext c) => AlertDialog(
+        title: const Text('كلمة السر الجديدة'),
+        content: TextField(
+          controller: fresh,
+          obscureText: true,
+          textDirection: TextDirection.ltr,
+          decoration: const InputDecoration(labelText: '٦ حروف على الأقل'),
+        ),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('إلغاء')),
+          TextButton(onPressed: () => Navigator.of(c).pop(true), child: const Text('حفظ')),
+        ],
+      ),
+    );
+    if (save != true) {
+      return;
+    }
+    if (fresh.text.trim().length < 6) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('كلمة السر ٦ حروف على الأقل.')),
+        );
+      }
+      return;
+    }
+    try {
+      await state.remote.updatePassword(fresh.text.trim());
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('اتغيرت كلمة السر.')),
+        );
+      }
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$error'.replaceFirst('BackendUnavailable: ', ''))),
+        );
+      }
+    }
   }
 
   List<String> _markazOptions(String? governorate) {

@@ -62,6 +62,19 @@ class AppState extends ChangeNotifier {
       await _repo.signOut();
       user = null;
     }
+    // رجع من لينك تأكيد الإيميل: فيه جلسة على السيرفر بس مفيش حساب محلي،
+    // فبندخّله كعميل على طول وطلباته تفضل معاه.
+    if (user == null && remote.isSignedIn) {
+      final authUser = remote.session?.user;
+      final Map<String, dynamic> meta = authUser?.userMetadata ?? <String, dynamic>{};
+      if ((meta['role'] ?? '') == 'patient') {
+        await linkPatientAccount(
+          name: (meta['full_name'] ?? '').toString(),
+          email: authUser?.email ?? '',
+          phone: (meta['phone'] ?? '').toString(),
+        );
+      }
+    }
     await refresh();
     ready = true;
     notifyListeners();
@@ -92,7 +105,8 @@ class AppState extends ChangeNotifier {
     }
     switch (current.role) {
       case UserRole.client:
-        clientRequests = await _repo.clientRequests(current.id);
+        final List<ServiceRequest> local = await _repo.clientRequests(current.id);
+        clientRequests = await _withServerOrders(local);
         break;
       case UserRole.nurse:
         nurseProfile = await _repo.nurseById(current.id);
@@ -105,6 +119,49 @@ class AppState extends ChangeNotifier {
         break;
     }
     notifyListeners();
+  }
+
+  /// طلبات المريض من السيرفر + اللي على الجهاز، من غير تكرار.
+  /// كده الطلبات بتفضل معاه لو دخل من موبايل تاني.
+  Future<List<ServiceRequest>> _withServerOrders(List<ServiceRequest> local) async {
+    if (!remote.isSignedIn) {
+      return local;
+    }
+    final List<Map<String, dynamic>> rows = await remote.myOrders();
+    if (rows.isEmpty) {
+      return local;
+    }
+    final Set<String> have = local.map((ServiceRequest r) => r.id).toSet();
+    final List<ServiceRequest> merged = List<ServiceRequest>.of(local);
+    for (final Map<String, dynamic> row in rows) {
+      final String id = (row['id'] ?? '').toString();
+      if (id.isEmpty || have.contains(id)) {
+        continue;
+      }
+      final DateTime created =
+          DateTime.tryParse((row['created_at'] ?? '').toString())?.toLocal() ?? DateTime.now();
+      merged.add(ServiceRequest(
+        id: id,
+        clientId: user?.id ?? '',
+        clientName: user?.name ?? '',
+        clientPhone: patientProfile?.phone ?? '',
+        serviceId: '',
+        serviceName: (row['service_type'] ?? '').toString(),
+        price: ((row['total_amount'] ?? row['service_price'] ?? 0) as num).toDouble(),
+        governorate: (row['governorate'] ?? '').toString(),
+        address: (row['address'] ?? '').toString(),
+        day: dayIso(created),
+        slot: '',
+        status: requestStatusFromKey((row['status'] ?? '').toString()),
+        nurseId: null,
+        nurseName: row['nurse_name']?.toString(),
+        arrivalCode: '',
+        createdAt: created,
+        updatedAt: created,
+      ));
+    }
+    merged.sort((ServiceRequest a, ServiceRequest b) => b.createdAt.compareTo(a.createdAt));
+    return merged;
   }
 
   Future<void> _guard(Future<void> Function() action) async {
@@ -133,6 +190,32 @@ class AppState extends ChangeNotifier {
     return signed;
   }
 
+  /// بعد الدخول أو إنشاء الحساب: بنربط جلسة التطبيق المحلية بالحساب.
+  Future<AppUser> linkPatientAccount({
+    required String name,
+    required String email,
+    required String phone,
+  }) async {
+    final AppUser signed = await _repo.signIn(phone: phone, role: UserRole.client, name: name);
+    user = signed;
+    final PatientProfile? old = patientProfile;
+    final PatientProfile profile = PatientProfile(
+      deviceId: remote.currentUserId ?? old?.deviceId ?? PatientProfile.newDeviceId(),
+      name: name.isEmpty ? (old?.name ?? 'عميل تمريضي') : name,
+      phone: phone.isEmpty ? (old?.phone ?? '') : phone,
+      governorate: old?.governorate,
+      markaz: old?.markaz,
+      address: old?.address,
+      pinLat: old?.pinLat,
+      pinLng: old?.pinLng,
+      placeName: old?.placeName,
+    );
+    patientProfile = profile;
+    await profileStore.save(profile);
+    await refresh();
+    return signed;
+  }
+
   /// تعديل بيانات المريض من «حسابي» (محلي + السيرفر).
   Future<void> savePatientProfile(PatientProfile profile) async {
     patientProfile = profile;
@@ -142,6 +225,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
+    await remote.signOut();
     await _repo.signOut();
     user = null;
     nurseProfile = null;

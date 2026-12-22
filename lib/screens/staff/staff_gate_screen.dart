@@ -96,7 +96,20 @@ class _StaffGateScreenState extends State<StaffGateScreen> {
           return;
         }
       }
-      if (profile != null && profile.isApproved && !profile.isAdmin && state.user == null) {
+      // حساب من غير ملف طاقم (زي حساب جوجل): مفيش دخول لباب الطاقم.
+      if (profile == null) {
+        await state.remote.signOut();
+        if (!mounted) {
+          return;
+        }
+        setState(() {
+          _profile = null;
+          _loading = false;
+          _error = 'الحساب ده مش حساب طاقم. لو إنت مريض، ادخل من باب المريض.';
+        });
+        return;
+      }
+      if (profile.isApproved && !profile.isAdmin && state.user == null) {
         // الممرض المعتمد بيكمل على شاشات التطبيق المحلية بنفس بياناته.
         setState(() => _bridging = true);
         await state.signIn(
