@@ -62,6 +62,32 @@ class AppState extends ChangeNotifier {
       await _repo.signOut();
       user = null;
     }
+    // الجلسة اللي على السيرفر هي الحقيقة. لو الجهاز فاكر دور تاني
+    // (مثلاً جهاز فاكر إنه ممرض وصاحبه داخل بحساب مشرف)، بنصلّح المحلي
+    // من ملف الطاقم على السيرفر قبل أي توجيه.
+    if (remote.isSignedIn) {
+      try {
+        final StaffProfile? serverProfile = await remote.currentProfile();
+        if (serverProfile != null) {
+          if (serverProfile.isAdmin || serverProfile.isSupport) {
+            if (user != null) {
+              await _repo.signOut();
+              user = null;
+            }
+          } else if (serverProfile.isApproved) {
+            if (user == null || user!.role != UserRole.nurse) {
+              user = await _repo.signIn(
+                phone: serverProfile.phone.isEmpty ? '01000000000' : serverProfile.phone,
+                role: UserRole.nurse,
+                name: serverProfile.fullName.isEmpty ? 'ممرض' : serverProfile.fullName,
+              );
+            }
+          }
+        }
+      } catch (_) {
+        // الشبكة وقعت: بنكمل باللي على الجهاز.
+      }
+    }
     // رجع من لينك تأكيد الإيميل: فيه جلسة على السيرفر بس مفيش حساب محلي،
     // فبندخّله كعميل على طول وطلباته تفضل معاه.
     if (user == null && remote.isSignedIn) {

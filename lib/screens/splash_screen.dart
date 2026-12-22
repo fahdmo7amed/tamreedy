@@ -41,12 +41,7 @@ class _SplashScreenState extends State<SplashScreen> {
       return;
     }
     final AppState state = AppScope.read(context);
-    final AppUser? user = state.user;
-    if (user != null) {
-      openHome(context, user.role);
-      return;
-    }
-    // مفيش مستخدم محلي: لو فيه جلسة طاقم محفوظة على الجهاز، نروح على شاشة صاحبها.
+    // جلسة السيرفر أولا: هي الحقيقة، والملف المحلي ممكن يكون قديم.
     if (state.remote.isSignedIn) {
       final StaffProfile? profile = await state.remote.currentProfile();
       if (!mounted) {
@@ -69,7 +64,20 @@ class _SplashScreenState extends State<SplashScreen> {
         _replace(const StaffGateScreen());
         return;
       }
+      // مفيش ملف طاقم: يبقى ده مريض داخل بحسابه.
+      final AppUser? patient = state.user;
+      if (patient != null) {
+        openHome(context, patient.role);
+        return;
+      }
       await state.remote.signOut();
+      _replace(const RoleChoiceScreen());
+      return;
+    }
+    final AppUser? user = state.user;
+    if (user != null) {
+      openHome(context, user.role);
+      return;
     }
     _replace(const RoleChoiceScreen());
   }
