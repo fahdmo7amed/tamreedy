@@ -219,6 +219,7 @@ function Nurses({ rows, stats, dues, onAction }) {
                       {Number(d.total_due).toFixed(0)} ج.م
                       {d.due_date ? <small> · مستحق {d.due_date}</small> : null}
                       {Number(d.days_late) > 0 ? <small> · متأخر {d.days_late} يوم</small> : null}
+                      {Number(d.undated_amount) > 0 ? <small> · منها {Number(d.undated_amount).toFixed(0)} ج.م تاريخ غير معروف ({d.undated_count})</small> : null}
                       {d.last_closed_at ? <small> · آخر زيارة مقفولة {new Date(d.last_closed_at).toLocaleDateString('ar-EG')}</small> : null}
                       <br />
                       <button onClick={() => onAction('settleDues', n)}>تم السداد</button>

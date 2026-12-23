@@ -19,7 +19,8 @@ class DuesSuspendedScreen extends StatelessWidget {
   final Future<void> Function() onRetry;
 
   double get _amount {
-    final dynamic raw = dues['total_due'];
+    // المبلغ اللي وقّف الحساب هو المستحق اللي له تاريخ إقفال.
+    final dynamic raw = dues['total_due_dated'] ?? dues['total_due'];
     if (raw is num) {
       return raw.toDouble();
     }

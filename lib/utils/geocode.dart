@@ -41,7 +41,7 @@ class Geocoder {
           'zoom': '16',
         });
         final http.Response res = await http.get(uri, headers: <String, String>{
-          'User-Agent': 'tamreedy/1.12.2 (+https://fahdmo7amed.github.io/tamreedy/)',
+          'User-Agent': 'tamreedy/1.12.3 (+https://fahdmo7amed.github.io/tamreedy/)',
           'Accept': 'application/json',
         }).timeout(const Duration(seconds: 8));
         if (res.statusCode != 200) {
